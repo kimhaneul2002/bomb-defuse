@@ -1,0 +1,16 @@
+# 빌드 결과물
+out/
+bin/
+*.class
+
+# IDE 설정
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
