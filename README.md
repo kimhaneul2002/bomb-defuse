@@ -8,8 +8,11 @@
 src/
 ├─ common/   서버·클라이언트가 같이 쓰는 것 (Protocol, Constants, Role, Room, WireColor, GamePhase)
 ├─ server/   서버 (GameServer, UserService, GameState, TickThread)
-└─ client/   클라이언트 (GameClient, ListenNetwork)
-docs/PROTOCOL.md   메시지 규격 표
+└─ client/   클라이언트 (GameClient, ListenNetwork, UiStyle)
+res/images/  게임 이미지 (파일 목록은 res/images/README.md)
+res/fonts/   글꼴 파일 (res/fonts/README.md)
+docs/PROTOCOL.md    메시지 규격 표
+docs/UI_LAYOUT.md   화면 크기, 색, 글꼴 (피그마 기준)
 test/ProtocolCheck.java   Protocol 점검 프로그램
 ```
 
@@ -33,6 +36,9 @@ javac -encoding UTF-8 -d out -cp out test/ProtocolCheck.java && java -cp out Pro
 
 ## 작업 규칙
 - `src/common`은 규약이다. 명령이나 상수를 바꿀 때는 상대에게 먼저 알리고 `docs/PROTOCOL.md`도 같이 고친다.
-- 자기 담당 폴더(`server/` 또는 `client/`)만 고친다.
+- 역할은 기능별로 나눈다 (맵 담당 김하늘, 미션 담당 이동건). 각자 맡은 기능의 서버 코드와 화면을 같이 만들고, 자기 파일만 고친다.
+- 같이 쓰는 파일(UserService, ListenNetwork, GameState, TickThread)에는 자기 명령이나 호출을 한 줄씩만 추가한다.
+- 화면 크기, 색, 글꼴은 `client/UiStyle`의 상수를 쓴다. 바꿀 때는 `docs/UI_LAYOUT.md`도 같이 고친다.
+- 이미지는 `res/images/`, 글꼴은 `res/fonts/`에서 불러온다. 프로젝트 폴더에서 실행해야 경로가 맞는다.
 - 각자 브랜치에서 작업하고, 돌아가는 상태일 때만 `main`에 합친다.
 - 커밋은 작은 단위로, 메시지는 무엇을 했는지 한 줄로 쓴다.

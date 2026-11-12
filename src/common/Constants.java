@@ -19,12 +19,12 @@ public final class Constants {
     public static final int WIRES_ON_BOMB = 6;      // 폭탄에 달린 전선 수
 
     // ---- 맵 (칸 단위, 왼쪽 위가 (0,0)) ----
-    public static final int MAP_W = 26;
+    public static final int MAP_W = 22;            // 피그마 기준 22칸 (24px 타일 x 22 = 528px)
     public static final int MAP_H = 16;
     public static final int HALL_TOP = 4;           // 복도 첫 줄 (y)
     public static final int HALL_ROWS = 8;          // 복도 줄 수 (y = 4 ~ 11)
-    public static final int HALL_LEFT = 1;          // 복도 왼쪽 끝 (x)
-    public static final int HALL_RIGHT = 24;        // 복도 오른쪽 끝 (x)
+    public static final int HALL_LEFT = 0;          // 복도 왼쪽 끝 (x)
+    public static final int HALL_RIGHT = 21;        // 복도 오른쪽 끝 (x)
 
     // ---- 경비 ----
     public static final int GUARD_BODY = 1;         // 몸 1칸
