@@ -17,13 +17,14 @@ test/ProtocolCheck.java   Protocol 점검 프로그램
 ```
 
 ## 파일별 담당
-모든 .java 파일 맨 위 주석에 담당이 적혀 있다. 역할은 기능별로 나눈다: **하늘 = 맵 담당, 동건 = 미션 담당**.
+모든 .java 파일 맨 위 주석에 담당이 적혀 있다. 자세한 내용은 「네프 개발 프로세스」 PDF.
+**하늘 = 필드(방 밖: 건물 밖, 복도, 경비, 카드키·문, CCTV, 시야, 보안실)**, **동건 = 미션과 게임 진행(접속, 창 틀, 방 미니게임 3개, 폭탄, 결과)**.
 
 | 담당 | 파일 |
 |---|---|
-| 하늘 | common/MapData, server/FieldState·FieldLogic·GuardLogic·OfficeLogic, client/HallPanel·SecurityPanel·OfficeGame·CctvPanel·ResultPanel·Images, res/, docs/UI_LAYOUT.md |
-| 동건 | server/GameServer·MissionState·MissionLogic·BombLogic, client/GameClient·TopBar·ChatPanel·LobbyGame·WarehouseGame·ExpertPanel |
-| 공용 | common/(MapData 제외), server/UserService·GameState·TickThread, client/ListenNetwork, docs/PROTOCOL.md |
+| 하늘 | common/MapData · server/FieldState, FieldLogic, GuardLogic · client/HallPanel, SecurityPanel, CctvPanel, Images, UiStyle · res/ · docs/UI_LAYOUT.md, docs/screens/ |
+| 동건 | server/GameServer, MissionState, MissionLogic, OfficeLogic, BombLogic · client/GameClient, TopBar, StatusBar, ChatPanel, LobbyGame, WarehouseGame, OfficeGame, ExpertPanel, ResultPanel |
+| 공용 | common/(MapData 제외) · server/UserService, GameState, TickThread · client/ListenNetwork · docs/PROTOCOL.md (틀은 동건, 하늘은 한 줄씩 추가) |
 
 ## 빌드와 실행 (JDK 17 이상 권장)
 ```

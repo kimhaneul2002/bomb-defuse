@@ -5,6 +5,7 @@ import java.awt.Font;
 import java.io.File;
 
 /**
+ * 담당: 하늘 (값 관리). 화면 만들 때는 둘 다 읽어서 쓴다.
  * 화면 크기, 색, 글꼴을 한곳에 모아 둔 상수. 값의 출처는 docs/UI_LAYOUT.md (피그마 심플버전).
  * 화면을 만들 때 숫자나 색을 직접 쓰지 말고 여기 값을 쓴다. 바꿀 때는 UI_LAYOUT.md도 같이 고친다.
  */
