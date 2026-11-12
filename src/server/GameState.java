@@ -8,7 +8,9 @@ import common.GamePhase;
  * UserService 스레드(접속자마다)와 TickThread 가 함께 읽고 쓰므로
  * 값을 바꾸고 읽는 메서드는 모두 synchronized 로 보호한다.
  *
- * TODO(서버 담당): 아래 필드와 메서드를 채워 나간다.
+ * 담당: 공용 (틀은 동건. FieldState는 하늘, MissionState는 동건이 각자 채운다.)
+ *
+ * TODO: 아래 필드와 메서드를 채워 나간다.
  */
 public class GameState {
     private GamePhase phase = GamePhase.WAITING;

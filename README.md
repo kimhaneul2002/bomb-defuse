@@ -6,15 +6,24 @@
 ## 폴더 구조
 ```
 src/
-├─ common/   서버·클라이언트가 같이 쓰는 것 (Protocol, Constants, Role, Room, WireColor, GamePhase)
-├─ server/   서버 (GameServer, UserService, GameState, TickThread)
-└─ client/   클라이언트 (GameClient, ListenNetwork, UiStyle)
+├─ common/   서버·클라이언트가 같이 쓰는 것 (Protocol, Constants, Role, Room, WireColor, GamePhase, MapData)
+├─ server/   서버
+└─ client/   클라이언트 (UiStyle 포함)
 res/images/  게임 이미지 (파일 목록은 res/images/README.md)
 res/fonts/   글꼴 파일 (res/fonts/README.md)
 docs/PROTOCOL.md    메시지 규격 표
 docs/UI_LAYOUT.md   화면 크기, 색, 글꼴 (피그마 기준)
 test/ProtocolCheck.java   Protocol 점검 프로그램
 ```
+
+## 파일별 담당
+모든 .java 파일 맨 위 주석에 담당이 적혀 있다. 역할은 기능별로 나눈다: **하늘 = 맵 담당, 동건 = 미션 담당**.
+
+| 담당 | 파일 |
+|---|---|
+| 하늘 | common/MapData, server/FieldState·FieldLogic·GuardLogic·OfficeLogic, client/HallPanel·SecurityPanel·OfficeGame·CctvPanel·ResultPanel·Images, res/, docs/UI_LAYOUT.md |
+| 동건 | server/GameServer·MissionState·MissionLogic·BombLogic, client/GameClient·TopBar·ChatPanel·LobbyGame·WarehouseGame·ExpertPanel |
+| 공용 | common/(MapData 제외), server/UserService·GameState·TickThread, client/ListenNetwork, docs/PROTOCOL.md |
 
 ## 빌드와 실행 (JDK 17 이상 권장)
 ```
