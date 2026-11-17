@@ -33,7 +33,7 @@ public class GameServer {
 
     // 로직 객체 (서버에 하나씩)
     // FieldLogic 은 하늘 담당. 생성자에 넘길 값이 생기면 아래 한 줄만 고친다.
-    private final FieldLogic fieldLogic = new FieldLogic();
+    private final FieldLogic fieldLogic = new FieldLogic(this, state);
     private final MissionLogic missionLogic = new MissionLogic();
     private final BombLogic bombLogic = new BombLogic(this, state);
 

@@ -2,7 +2,9 @@ package client;
 
 import common.Protocol;
 import common.Protocol.Message;
+import common.MapData;
 import common.Role;
+import common.Room;
 
 import javax.swing.SwingUtilities;
 import java.io.BufferedReader;
@@ -56,9 +58,9 @@ public class ListenNetwork extends Thread {
                 // 12주차~: /clear, /mistake
 
                 // ---- 하늘 ----
-                // case Protocol.POS:    client.getHallPanel().setDefuser(...); break;
-                // case Protocol.ENTER:  ... ; break;
-                // case Protocol.EXIT:   ... ; break;
+                case Protocol.POS:    onPos(Integer.parseInt(m.args()[0]), Integer.parseInt(m.args()[1])); break;
+                case Protocol.ENTER:  onEnter(Room.valueOf(m.rest)); break;
+                case Protocol.EXIT:   onExit(Room.valueOf(m.rest)); break;
                 // case Protocol.GUARD:  ... ; break;
                 // case Protocol.LOCKED: ... ; break;
 
@@ -68,5 +70,36 @@ public class ListenNetwork extends Thread {
         } catch (RuntimeException e) {
             System.out.println("[클라이언트] 메시지 처리 오류: " + m + " (" + e + ")");
         }
+    }
+
+    // ================= 하늘: 복도 화면 =================
+
+    /** 복도 화면. 보낼 통로와 채팅 연결도 같이 넣어 준다 (HallPanel 생성자는 역할만 받기 때문). */
+    private HallPanel hall() {
+        HallPanel h = client.getHallPanel();
+        h.setSender(client::send);
+        h.setChatFocus(client.getChatPanel()::focusInput);
+        client.getChatPanel().setAfterSend(h::requestFocusInWindow);
+        return h;
+    }
+
+    private void onPos(int x, int y) {
+        HallPanel h = hall();
+        h.setDefuser(x, y);
+        if (h.getRoom() != null) return;
+        // 제목줄 위치: 전문가는 항상 서버실, 해체반은 서 있는 곳
+        if (client.getRole() == Role.EXPERT) client.getTopBar().setPlace("서버실");
+        else client.getTopBar().setPlace(MapData.tile(x, y) == MapData.OUTSIDE ? "건물 밖" : "복도");
+    }
+
+    private void onEnter(Room r) {
+        hall().setRoom(r);
+        if (client.getRole() == Role.DEFUSER) client.getTopBar().setPlace(MapData.nameOf(r));
+        client.getChatPanel().appendSystem("해체반이 " + MapData.nameOf(r) + "에 들어갔습니다.");
+    }
+
+    private void onExit(Room r) {
+        hall().setRoom(null);   // 위치 표시는 뒤따라 오는 /pos 가 고친다
+        client.getChatPanel().appendSystem("해체반이 " + MapData.nameOf(r) + "에서 나왔습니다.");
     }
 }

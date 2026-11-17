@@ -37,6 +37,7 @@ public class GameState {
     public synchronized void reset() {
         phase = GamePhase.WAITING;
         timeLeft = Constants.TIME_LIMIT_SEC;
-        // 12주차: mission.newGame(), 하늘: field 초기화를 여기서 부른다.
+        field.reset();   // 하늘: 해체반을 건물 밖 시작 지점으로
+        // 12주차: mission.newGame()
     }
 }

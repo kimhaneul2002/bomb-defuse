@@ -38,6 +38,7 @@ public final class Protocol {
     public static final String CCTV       = "/cctv";      // 번호 방이름 on|off|cool초 [5주차]
     public static final String RESULT     = "/result";    // win|lose 이유          [3주차]
     // 채팅 중계는 서버 -> 클라이언트도 CHAT 을 쓴다:  "/chat 보낸사람 내용"
+    // 화면 전환은 서버 -> 클라이언트도 ENTER, EXIT 을 쓴다:  "/enter 방", "/exit 방"  [11주차]
 
     // ================= 값 =================
     public static final String ON = "on";

@@ -113,9 +113,9 @@ public class UserService extends Thread {
     private void handlePlaying(Message m) {
         switch (m.cmd) {
             // ---- 하늘 ----
-            // case Protocol.MOVE:     field.move(role, m.args()); break;
-            // case Protocol.ENTER:    field.enter(role, m.args()); break;
-            // case Protocol.EXIT:     field.exit(role); break;
+            case Protocol.MOVE:     field.move(role, m.args()); break;
+            case Protocol.ENTER:    field.enter(role, m.args(), mission); break;
+            case Protocol.EXIT:     field.exit(role); break;
             // case Protocol.CCTV_OFF: field.cctvOff(role, m.args()); break;
 
             // ---- 동건 ----
