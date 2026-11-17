@@ -16,6 +16,7 @@ public final class Protocol {
     // ================= 클라이언트 -> 서버 =================
     public static final String LOGIN      = "/login";     // 닉네임 역할            [1주차]
     public static final String CHAT       = "/chat";      // 내용                   [1주차]
+    public static final String READY      = "/ready";     //                        [2주차] 브리핑 준비 완료
     public static final String MOVE       = "/move";      // x y                    [2주차]
     public static final String ENTER      = "/enter";     // 방이름(Room)           [2주차]
     public static final String EXIT       = "/exit";      //                        [2주차]

@@ -50,3 +50,4 @@
 - (2주차) 맵 크기를 26×16에서 22×16칸으로 변경 (피그마 화면 기준, `Constants.MAP_W`, `HALL_LEFT`, `HALL_RIGHT`).
 - (11주차) `/enter`, `/exit`를 서버 → 클라이언트에도 쓴다 (화면 전환). 보내는 쪽은 FieldLogic.
 - (2주차) 피그마 화면 확정에 맞춰 `/ready`(브리핑 준비 완료), `/blocked`(문 앞 CCTV 대기) 추가.
+- (11주차) `/ready` 상수를 `Protocol.READY`로 추가. 서버는 `/joined`를 다른 메시지보다 먼저 보내고, 로그인 거절 뒤에는 같은 연결에서 다른 역할로 다시 `/login` 할 수 있다.
