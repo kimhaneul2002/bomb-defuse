@@ -42,6 +42,13 @@ java -cp out client.GameClient
 javac -encoding UTF-8 -d out -cp out test/ProtocolCheck.java && java -cp out ProtocolCheck
 ```
 
+맵 화면만 따로 보려면 서버 없이 `java -cp out client.HallPanel` (전문가 화면은 뒤에 `EXPERT`).
+
+### 실행할 때 자주 막히는 것
+- **`Address already in use`** (macOS): 맥의 AirPlay 수신이 5000번 포트를 쓴다. `lsof -i :5000`에 `ControlCe`가 보이면 시스템 설정 → 일반 → AirDrop 및 Handoff → "AirPlay 수신 모드"를 끈다. `java`가 보이면 예전에 켠 서버가 남은 것이니 그 서버를 끈다.
+- **IntelliJ에서 클라이언트 2개 띄우기**: 실행 구성 편집 → `+` → 애플리케이션 → 메인 클래스 `client.GameClient`, 작업 디렉터리는 프로젝트 폴더 → 옵션 수정 → "여러 인스턴스 허용".
+- **방향키가 안 먹을 때**: 맵을 한 번 클릭한다. 맵에서 Enter를 누르면 채팅 입력칸으로 가고, 채팅을 보내면 다시 맵으로 돌아온다.
+
 한글이 콘솔에서 깨져 보이면 실행할 때 `java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp out ...` 로 실행한다.
 
 ## 작업 규칙

@@ -40,6 +40,7 @@ public class TickThread extends Thread {
         final int ticksPerSec = 1000 / Constants.TICK_MS;
         int tickCount = 0;
         server.broadcast(Protocol.make(Protocol.TIMER, state.getTimeLeft()));
+        field.sendStart();   // 하늘: 시작 위치 /pos
 
         while (running && state.getPhase() == GamePhase.PLAYING) {
             try {

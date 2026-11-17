@@ -23,6 +23,7 @@ public class ChatPanel extends JPanel {
     private final JTextField input = new JTextField();
     private final JButton send = new JButton("전송");
     private final Consumer<String> sender;
+    private Runnable afterSend;   // 보낸 뒤 할 일 (해체반은 맵으로 포커스를 돌린다)
 
     /** sender: 입력한 내용을 받아 서버로 보내는 함수 (GameClient 가 넘긴다). */
     public ChatPanel(Consumer<String> sender) {
@@ -83,6 +84,12 @@ public class ChatPanel extends JPanel {
         // 한 줄에 메시지 하나이므로 줄바꿈은 공백으로 바꾼다.
         sender.accept(text.replace('\n', ' ').replace('\r', ' '));
         input.setText("");
+        if (afterSend != null) afterSend.run();
+    }
+
+    /** 채팅을 보낸 뒤 실행할 동작 (예: 복도 맵으로 키 입력 돌려주기) */
+    public void setAfterSend(Runnable r) {
+        afterSend = r;
     }
 
     /** 채팅 한 줄 추가 */
