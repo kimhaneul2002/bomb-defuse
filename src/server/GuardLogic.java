@@ -6,7 +6,7 @@ import java.util.Random;
 
 /**
  * 담당: 하늘
- * 하는 일: 경비 순찰(양옆으로 오가기, 8~12초마다 줄 바꾸기), 들킴 판정 범위(몸 1칸 + 손전등 2칸)
+ * 하는 일: 경비 순찰(옆으로 직진, 끝에서 돌아서기, 8~12초마다 위나 아래로 한 줄), 들킴 판정 범위(몸 1칸 + 손전등 2칸)
  * 주차: 12주차
  * TickThread가 0.5초마다 부른다. 경비 위치 값은 FieldState에 있고, 여기는 계산만 한다.
  */
@@ -25,13 +25,12 @@ public final class GuardLogic {
         return sec * 1000 / Constants.TICK_MS;
     }
 
-    /** 지금 줄과 다른 복도 줄 하나를 고른다 */
-    public static int randomOtherLane(int now) {
-        int lane;
-        do {
-            lane = Constants.HALL_TOP + RANDOM.nextInt(Constants.HALL_ROWS);
-        } while (lane == now);
-        return lane;
+    /** 위나 아래로 한 줄. 복도 맨 위 줄이면 아래로, 맨 아래 줄이면 위로만 간다. */
+    public static int nextLane(int now) {
+        int top = Constants.HALL_TOP, bottom = Constants.HALL_TOP + Constants.HALL_ROWS - 1;
+        if (now <= top) return now + 1;
+        if (now >= bottom) return now - 1;
+        return RANDOM.nextBoolean() ? now + 1 : now - 1;
     }
 
     /** 양옆 끝에 닿으면 방향을 바꾼다. 방향 dir 은 +1(오른쪽) 또는 -1(왼쪽) */

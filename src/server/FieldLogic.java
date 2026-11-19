@@ -41,8 +41,10 @@ public class FieldLogic {
         } catch (NumberFormatException e) {
             return;
         }
-        if (field.tryMove(nx, ny)) sendPos();
-        // 벽이나 먼 칸이면 무시 (화면은 서버가 보낸 /pos 대로만 움직인다)
+        if (!field.tryMove(nx, ny)) return;   // 벽이나 먼 칸이면 무시 (화면은 서버가 보낸 /pos 대로만 움직인다)
+        sendPos();
+        // 해체반이 스스로 손전등 안으로 들어간 경우. tick 에서만 보면 0.5초 사이에 지나가 버린다.
+        checkCaught("move");
     }
 
     /** /enter 방 : 문 위에서 방에 들어간다 */
@@ -90,22 +92,22 @@ public class FieldLogic {
         sendPos();
     }
 
-    /**
-     * 0.5초마다 (TickThread). 경비를 움직이고 들킴을 판정한다.
-     * 지금은 들킴 판정을 여기 한 곳에서만 한다.
-     */
+    /** 0.5초마다 (TickThread). 경비를 움직이고, 경비가 해체반 쪽으로 온 경우를 판정한다. */
     public void tick() {
         field.moveGuard();
         sendGuard();
-        if (field.isCaught()) caught();
+        checkCaught("tick");
     }
 
-    /** 들킴: 해체반은 건물 밖으로, 카드키와 문 잠금, 미션 진행을 처음으로. 시간과 실수는 그대로. */
-    private void caught() {
-        int[] g = field.getGuard();
-        GameServer.log("들킴: 해체반 (" + field.getX() + "," + field.getY() + "), 경비 ("
-                + g[0] + "," + g[1] + ") 판정 위치: tick");
-        field.reset();
+    /**
+     * 들킴 판정. 이동(move)과 경비(tick) 두 곳에서 부른다.
+     * 들키면 해체반은 건물 밖으로, 카드키와 문 잠금, 미션 진행을 처음으로. 시간과 실수는 그대로.
+     */
+    private void checkCaught(String where) {
+        int[] at = field.catchIfInRange();
+        if (at == null) return;
+        GameServer.log("들킴: 해체반 (" + at[0] + "," + at[1] + "), 경비 ("
+                + at[2] + "," + at[3] + ") 판정 위치: " + where);
         state.getMission().reset();   // 동건: 미션, 전선, 정답 초기화
         server.broadcast(Protocol.make(Protocol.CAUGHT));
         sendLocked();

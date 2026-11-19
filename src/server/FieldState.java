@@ -27,7 +27,7 @@ public class FieldState {
 
     // 13주차: CCTV
 
-    /** 새 게임 또는 들켰을 때. 해체반은 건물 밖으로, 카드키는 없앤다. 경비는 처음 자리로. */
+    /** 새 게임. 해체반은 건물 밖으로, 카드키는 없앤다. 경비는 처음 자리로. (들켰을 때는 catchIfInRange) */
     public synchronized void reset() {
         x = MapData.START_X;
         y = MapData.START_Y;
@@ -79,19 +79,35 @@ public class FieldState {
         return r;
     }
 
-    /** 경비를 한 칸 움직인다. 줄 바꿀 때가 되면 다른 줄로 옮긴다. (TickThread, 0.5초마다) */
+    /**
+     * 경비를 한 칸 움직인다. (TickThread, 0.5초마다)
+     * 평소에는 바라보는 쪽으로 직진하고 끝에 닿으면 돌아선다.
+     * 줄 바꿀 때가 되면 그 tick 에는 옆으로 가지 않고 위나 아래로 한 줄만 옮긴다.
+     * 어느 경우든 한 번에 한 칸만 움직인다. (처음에는 먼 줄로 순간이동해서 해체반 옆에 갑자기 나타났다)
+     */
     public synchronized void moveGuard() {
         if (--laneTicks <= 0) {
-            gy = GuardLogic.randomOtherLane(gy);
+            gy = GuardLogic.nextLane(gy);
             laneTicks = GuardLogic.nextLaneTicks();
+            return;
         }
         gdir = GuardLogic.bounce(gx, gdir);
         gx += gdir;
     }
 
-    /** 지금 해체반이 경비 범위 안에 있는가. 방 안에 있으면 안 들킨다. */
-    public synchronized boolean isCaught() {
-        if (inRoom != null) return false;
-        return GuardLogic.inRange(gx, gy, gdir, x, y);
+    /**
+     * 들킴 판정과 초기화를 한 번에 한다. 들켰으면 {해체반 x, y, 경비 x, y}, 아니면 null.
+     * 해체반 이동(UserService 스레드)과 경비 이동(TickThread) 양쪽에서 부른다.
+     * 확인과 초기화를 한 synchronized 안에서 해야, 두 스레드가 동시에 들킴을 보고 두 번 초기화하지 않는다.
+     * 경비는 그 자리에서 계속 순찰한다.
+     */
+    public synchronized int[] catchIfInRange() {
+        if (inRoom != null) return null;
+        if (!GuardLogic.inRange(gx, gy, gdir, x, y)) return null;
+        int[] at = {x, y, gx, gy};
+        x = MapData.START_X;
+        y = MapData.START_Y;
+        cardKey = false;
+        return at;
     }
 }

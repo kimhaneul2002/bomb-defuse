@@ -56,6 +56,7 @@ public class HallPanel extends JPanel {
     private boolean locked = true;                            // 로비, 창고, 사무실 문 잠김
     private int gx = -1, gy = -1, gdir = 1;                   // 경비 (아직 안 받았으면 -1)
     private boolean caughtShow = false;                       // 들킴 안내를 보이는 중
+    private int cx = -1, cy = -1;                             // 들킨 자리 (안내하는 동안 표시)
     private final Timer caughtTimer;
 
     public HallPanel(Role role) {
@@ -129,6 +130,8 @@ public class HallPanel extends JPanel {
 
     /** /caught : 들킴 안내를 잠깐 보여 준다. 위치와 잠금은 뒤따라 오는 /pos, /locked 가 바꾼다. */
     public void showCaught() {
+        cx = dx;   // /pos 18 14 가 오기 전 마지막 위치 = 들킨 자리
+        cy = dy;
         setRoom(null);
         caughtShow = true;
         caughtTimer.restart();
@@ -289,7 +292,7 @@ public class HallPanel extends JPanel {
     /** 경비: 몸 1칸 + 바라보는 쪽 손전등 2칸 */
     private void drawGuard(Graphics2D g) {
         if (gx < 0) return;
-        g.setColor(alpha(UiStyle.DANGER, 90));
+        g.setColor(alpha(UiStyle.DANGER, 150));
         for (int i = 1; i <= Constants.GUARD_LIGHT; i++) {
             int lx = gx + gdir * i;
             if (lx < Constants.HALL_LEFT || lx > Constants.HALL_RIGHT) continue;
@@ -333,18 +336,26 @@ public class HallPanel extends JPanel {
 
     /** 들킴 안내 (피그마 05). 해체반은 가운데 큰 상자, 전문가는 아래쪽 띠 */
     private void drawCaught(Graphics2D g) {
+        // 들킨 자리를 빨간 테두리로 남겨서 어디서 걸렸는지 보이게 한다
+        if (cx >= 0) {
+            g.setColor(UiStyle.DANGER);
+            g.setStroke(new BasicStroke(3));
+            g.drawRect(OX + cx * T + 1, OY + cy * T + 1, T - 2, T - 2);
+            g.setStroke(new BasicStroke(1));
+        }
+        // 안내는 복도를 가리지 않게 아래쪽(보안실·서버실·건물 밖 줄)에 띄운다
         if (role == Role.DEFUSER) {
-            int x = 40, y = 70, w = UiStyle.MAP_AREA_W - 80, h = 170;
+            int x = OX, y = OY + 12 * T + 4, w = MAP_PX_W, h = 4 * T - 6;
             g.setColor(dim(UiStyle.DANGER).brighter());
             g.fillRoundRect(x, y, w, h, 10, 10);
             g.setColor(UiStyle.DANGER);
             g.setFont(UiStyle.mono(Font.BOLD, 12));
-            g.drawString("DETECTED", x + 24, y + 34);
+            g.drawString("DETECTED", x + 20, y + 24);
             g.setColor(UiStyle.TEXT);
-            g.setFont(UiStyle.sans(Font.BOLD, 32));
-            g.drawString("들켰습니다.", x + 24, y + 84);
-            g.setFont(UiStyle.sans(Font.PLAIN, 16));
-            g.drawString("건물 밖으로 복귀 · 남은 시간은 유지됩니다.", x + 24, y + 124);
+            g.setFont(UiStyle.sans(Font.BOLD, 26));
+            g.drawString("들켰습니다.", x + 20, y + 58);
+            g.setFont(UiStyle.sans(Font.PLAIN, 14));
+            g.drawString("건물 밖으로 복귀 · 남은 시간은 유지됩니다.", x + 20, y + 82);
         } else {
             int x = OX, y = OY + 13 * T + 2, w = MAP_PX_W, h = 3 * T - 4;
             g.setColor(dim(UiStyle.DANGER).brighter());
