@@ -6,27 +6,46 @@ import common.Room;
 /**
  * 담당: 하늘
  * 하는 일: 해체반 위치, 경비, 카드키, 문 잠금, CCTV 상태를 담는 데이터
- * 주차: 11~13주차 (11주차: 위치와 지금 들어가 있는 방)
- * GameState 안에서 하나를 들고 있다. UserService 스레드와 TickThread가 같이 만지므로
- * 값을 바꾸고 읽는 메서드는 synchronized.
+ * 주차: 11주차(위치, 들어가 있는 방), 12주차(카드키, 경비), 13주차(CCTV)
+ * GameState 안에서 하나를 들고 있다. UserService 스레드(해체반 이동)와 TickThread(경비)가
+ * 같이 만지므로 값을 바꾸고 읽는 메서드는 synchronized.
  */
 public class FieldState {
+    // ---- 해체반 ----
     private int x = MapData.START_X;
     private int y = MapData.START_Y;
     private Room inRoom = null;   // 복도·건물 밖이면 null
 
-    // 12주차: 카드키, 문 잠금, 경비 / 13주차: CCTV
+    // ---- 카드키 (없으면 로비, 창고, 사무실 문이 잠겨 있다) ----
+    private boolean cardKey = false;
 
-    /** 새 게임 또는 들켰을 때. 건물 밖 시작 지점으로 돌린다. */
+    // ---- 경비 ----
+    private int gx = GuardLogic.START_X;
+    private int gy = GuardLogic.START_Y;
+    private int gdir = 1;                              // +1 오른쪽, -1 왼쪽
+    private int laneTicks = GuardLogic.nextLaneTicks(); // 줄 바꾸기까지 남은 tick
+
+    // 13주차: CCTV
+
+    /** 새 게임 또는 들켰을 때. 해체반은 건물 밖으로, 카드키는 없앤다. 경비는 처음 자리로. */
     public synchronized void reset() {
         x = MapData.START_X;
         y = MapData.START_Y;
         inRoom = null;
+        cardKey = false;
+        gx = GuardLogic.START_X;
+        gy = GuardLogic.START_Y;
+        gdir = 1;
+        laneTicks = GuardLogic.nextLaneTicks();
     }
 
     public synchronized int getX() { return x; }
     public synchronized int getY() { return y; }
     public synchronized Room getInRoom() { return inRoom; }
+    public synchronized boolean hasCardKey() { return cardKey; }
+
+    /** 경비 위치와 방향 한 번에: {x, y, dir} */
+    public synchronized int[] getGuard() { return new int[]{gx, gy, gdir}; }
 
     /**
      * 한 칸 이동을 시도한다. 확인과 변경을 한 번에 해야 다른 스레드와 섞이지 않는다.
@@ -41,11 +60,12 @@ public class FieldState {
         return true;
     }
 
-    /** 방에 들어간다. 그 방 문 위에 서 있고 방 밖일 때만. */
+    /** 방에 들어간다. 그 방 문 위에 서 있고 방 밖일 때만. 보안실이면 카드키를 얻는다. */
     public synchronized boolean enter(Room r) {
         if (inRoom != null) return false;
         if (x != MapData.doorX(r) || y != MapData.doorY(r)) return false;
         inRoom = r;
+        if (r == Room.SECURITY) cardKey = true;
         return true;
     }
 
@@ -57,5 +77,21 @@ public class FieldState {
         x = MapData.doorX(r);
         y = MapData.doorY(r);
         return r;
+    }
+
+    /** 경비를 한 칸 움직인다. 줄 바꿀 때가 되면 다른 줄로 옮긴다. (TickThread, 0.5초마다) */
+    public synchronized void moveGuard() {
+        if (--laneTicks <= 0) {
+            gy = GuardLogic.randomOtherLane(gy);
+            laneTicks = GuardLogic.nextLaneTicks();
+        }
+        gdir = GuardLogic.bounce(gx, gdir);
+        gx += gdir;
+    }
+
+    /** 지금 해체반이 경비 범위 안에 있는가. 방 안에 있으면 안 들킨다. */
+    public synchronized boolean isCaught() {
+        if (inRoom != null) return false;
+        return GuardLogic.inRange(gx, gy, gdir, x, y);
     }
 }

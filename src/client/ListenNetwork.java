@@ -61,8 +61,9 @@ public class ListenNetwork extends Thread {
                 case Protocol.POS:    onPos(Integer.parseInt(m.args()[0]), Integer.parseInt(m.args()[1])); break;
                 case Protocol.ENTER:  onEnter(Room.valueOf(m.rest)); break;
                 case Protocol.EXIT:   onExit(Room.valueOf(m.rest)); break;
-                // case Protocol.GUARD:  ... ; break;
-                // case Protocol.LOCKED: ... ; break;
+                case Protocol.LOCKED: onLocked(Protocol.ON.equals(m.rest)); break;
+                case Protocol.GUARD:  onGuard(m.args()); break;
+                case Protocol.CAUGHT: onCaught(); break;
 
                 default:
                     System.out.println("[클라이언트] 처리하지 않는 메시지: " + m);
@@ -101,5 +102,26 @@ public class ListenNetwork extends Thread {
     private void onExit(Room r) {
         hall().setRoom(null);   // 위치 표시는 뒤따라 오는 /pos 가 고친다
         client.getChatPanel().appendSystem("해체반이 " + MapData.nameOf(r) + "에서 나왔습니다.");
+    }
+
+    private void onLocked(boolean on) {
+        hall().setLocked(on);
+        client.getStatusBar().setCardKey(!on);   // 카드키가 있으면 잠금 off
+    }
+
+    private void onGuard(String[] a) {
+        hall().setGuard(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+    }
+
+    private void onCaught() {
+        hall().showCaught();
+        // 들키면 카드키, 방, 전선은 처음으로 (실수는 그대로)
+        StatusBar sb = client.getStatusBar();
+        sb.setCardKey(false);
+        for (Room r : new Room[]{Room.LOBBY, Room.WAREHOUSE, Room.OFFICE}) sb.setRoomCleared(r, false);
+        sb.setWires(0);
+        client.getChatPanel().appendSystem(client.getRole() == Role.DEFUSER
+                ? "들켰습니다. 건물 밖으로 돌아갑니다. 카드키부터 다시 얻으세요."
+                : "해체반이 경비에게 들켰습니다. 진행이 초기화됩니다.");
     }
 }
