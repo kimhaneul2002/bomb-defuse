@@ -30,9 +30,9 @@ public final class Protocol {
     public static final String START      = "/start";     //                        [1주차] 게임 시작
     public static final String TIMER      = "/timer";     // 남은초                 [1주차]
     public static final String POS        = "/pos";       // x y                    [2주차] 해체반 위치
-    public static final String LOCKED     = "/locked";    // on|off                 [4주차] 방 문 잠금
-    public static final String GUARD      = "/guard";     // x y                    [4주차] 경비 위치
-    public static final String CAUGHT     = "/caught";    //                        [4주차] 들켜서 초기화
+    public static final String LOCKED     = "/locked";    // on|off                 [12주차] 방 문 잠금
+    public static final String GUARD      = "/guard";     // x y 방향(1|-1)         [12주차] 경비 위치, 바라보는 쪽
+    public static final String CAUGHT     = "/caught";    //                        [12주차] 들켜서 초기화
     public static final String CLEAR      = "/clear";     // 방이름 색              [3주차] 미션 클리어
     public static final String MISTAKE    = "/mistake";   // 현재 실수 수           [3주차]
     public static final String CCTV       = "/cctv";      // 번호 방이름 on|off|cool초 [5주차]

@@ -52,7 +52,7 @@ public class TickThread extends Thread {
             tickCount++;
 
             // ---- 하늘: 0.5초마다 (경비 이동, 들킴 판정, CCTV) ----
-            // 예) field.tick();
+            field.tick();
 
             // ---- 동건: 1초마다 타이머 ----
             if (tickCount % ticksPerSec == 0) {
