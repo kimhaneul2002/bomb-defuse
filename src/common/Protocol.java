@@ -37,14 +37,21 @@ public final class Protocol {
     public static final String MISTAKE    = "/mistake";   // 현재 실수 수           [3주차]
     public static final String CCTV       = "/cctv";      // 번호 방이름 on|off|cool초 [5주차]
     public static final String RESULT     = "/result";    // win|lose 이유          [3주차]
+    public static final String PUZZLE     = "/puzzle";    // 방 값...               [12주차] 미니게임 문제 (해체반에게)
+    public static final String MANUAL     = "/manual";    // 방 값...               [12주차] 미니게임 매뉴얼 (전문가에게)
     // 채팅 중계는 서버 -> 클라이언트도 CHAT 을 쓴다:  "/chat 보낸사람 내용"
     // 화면 전환은 서버 -> 클라이언트도 ENTER, EXIT 을 쓴다:  "/enter 방", "/exit 방"  [11주차]
+    // 전선 자르기 결과는 서버 -> 클라이언트도 CUT 을 쓴다:  "/cut 색 ok|bad"  [12주차]
 
     // ================= 값 =================
     public static final String ON = "on";
     public static final String OFF = "off";
     public static final String WIN = "win";
     public static final String LOSE = "lose";
+    public static final String OK = "ok";     // /cut 색 ok  : 맞는 전선을 잘랐다   [12주차]
+    public static final String BAD = "bad";   // /cut 색 bad : 다른 색을 잘랐다     [12주차]
+    /** 로비 금고 기호 6개. /puzzle, /manual 에 이 이름 그대로 쓴다. [12주차] */
+    public static final String[] LOBBY_SYMBOLS = {"TRIANGLE", "CIRCLE", "SQUARE", "DIAMOND", "STAR", "PLUS"};
 
     // ================= 메시지 만들기 / 읽기 =================
 

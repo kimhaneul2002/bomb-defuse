@@ -11,6 +11,7 @@
 | 방 `Room` | `LOBBY`, `WAREHOUSE`, `OFFICE`, `SECURITY`, `SERVER` |
 | 전선 `WireColor` | `RED`, `BLUE`, `YELLOW`, `GREEN`, `PURPLE`, `WHITE` |
 | 켜짐/꺼짐 | `on`, `off` |
+| 로비 기호 | `TRIANGLE`, `CIRCLE`, `SQUARE`, `DIAMOND`, `STAR`, `PLUS` (`Protocol.LOBBY_SYMBOLS`) |
 
 ## 클라이언트 → 서버
 | 명령 | 값 | 설명 | 주차 |
@@ -21,8 +22,8 @@
 | `/move` | x y | 해체반 이동 | 2 |
 | `/enter` | 방 | 방 문에 들어감 (화면 전환) | 2 |
 | `/exit` | | 방에서 나옴 | 2 |
-| `/submit` | 답 | 미니게임 답 제출 | 3 |
-| `/cut` | 색 | 전문가가 전선 자르기 | 3 |
+| `/submit` | 답 | 미니게임 답 제출 (해체반, 방 안에서) | 12 |
+| `/cut` | 색 | 전문가가 전선 자르기. 전선을 다 모은 뒤에만 된다 | 12 |
 | `/cctvoff` | 번호 | 전문가가 CCTV 끄기 | 5 |
 
 ## 서버 → 클라이언트
@@ -36,9 +37,12 @@
 | `/pos` | x y | 해체반 위치 (두 화면에) | 11 |
 | `/enter` | 방 | 화면을 그 방으로 바꾼다 (두 화면에) | 11 |
 | `/exit` | 방 | 복도로 돌아온다. 해체반은 그 방 문 위 (두 화면에) | 11 |
-| `/clear` | 방 색 | 미션 클리어, 전선 획득 | 3 |
-| `/mistake` | 실수 수 | 실수 증가 | 3 |
-| `/result` | win/lose 이유 | 결과 | 3 |
+| `/clear` | 방 색 | 미션 클리어, 전선 획득 | 12 |
+| `/mistake` | 실수 수 | 실수 증가 (미니게임 오답, 잘못 자른 전선). 3이면 `/result lose mistake` | 12 |
+| `/result` | win 또는 lose time/mistake | 결과 (두 화면에) | 12 |
+| `/cut` | 색 ok/bad | 전선 자르기 결과 (두 화면에). bad 면 뒤이어 `/mistake` | 12 |
+| `/puzzle` | 방 값... | 미니게임 문제 (해체반에게만). 로비: `/puzzle LOBBY 보상색 기호1 기호2 기호3 기호4` | 12 |
+| `/manual` | 방 값... | 미니게임 매뉴얼 (전문가에게만). 로비: `/manual LOBBY 기호 숫자 ...` 6쌍 | 12 |
 | `/locked` | on/off | 로비·창고·사무실 문 잠금. 시작과 들킴 때 on, 보안실에 들어가면 off | 12 |
 | `/guard` | x y 방향 | 경비 위치와 바라보는 쪽(1 오른쪽, -1 왼쪽). 0.5초마다 | 12 |
 | `/caught` | | 들킴. 뒤이어 `/locked on`, `/guard`, `/pos 18 14`가 온다 | 12 |
@@ -55,3 +59,6 @@
 - (11주차, 하늘) `/enter`는 그 방 문 위에서만 된다. 아니면 `/error`. 서버실은 해체반이 못 들어간다. `/exit`는 서버 처리까지 11주차에 넣었다 (방 화면의 나가기 버튼은 12주차).
 - (12주차, 하늘) `/guard`에 방향 값 추가 (손전등 2칸을 그리려면 바라보는 쪽이 필요). 보안실에 들어가면 카드키를 바로 얻고 `/locked off`. 카드키가 없으면 로비·창고·사무실 `/enter`는 `/error`.
 - (12주차, 하늘) 들킴 판정 범위는 경비 몸 1칸 + 바라보는 쪽 2칸 (같은 줄). 들키면 해체반 위치, 카드키, 경비 위치, 미션(MissionState.reset)이 처음으로. 남은 시간과 실수는 그대로.
+- (12주차, 동건) 미니게임 문제 메시지 `/puzzle`(해체반), `/manual`(전문가) 추가. 해체반이 방에 들어가면 `/enter` 뒤에 온다. 정답은 어느 쪽에도 보내지 않는다. 로비 예: `/puzzle LOBBY RED TRIANGLE CIRCLE SQUARE DIAMOND`, `/manual LOBBY TRIANGLE 3 CIRCLE 7 SQUARE 1 DIAMOND 5 STAR 9 PLUS 2` → 정답 3715. 같은 판에서 다시 들어가면 같은 문제가 온다.
+- (12주차, 동건) `/submit 답`은 해체반이 들어가 있는 방의 답으로 판정한다. 맞으면 두 화면에 `/clear 방 색`, 틀리면 `/mistake 실수수`. 이미 푼 방에 다시 들어가면 `/puzzle` 뒤에 `/clear`가 한 번 더 온다 (클라이언트는 같은 방을 두 번 세지 않는다). 실수 횟수는 들켜도 유지된다.
+- (12주차, 동건) `/cut 색`은 전문가만, 전선을 다 모은 뒤에만 된다. 서버는 두 화면에 `/cut 색 ok|bad`를 보내고, bad 면 `/mistake`. 모은 색을 다 자르면 `/result win`, 실수 3번이면 `/result lose mistake`. 결과 뒤 두 사람이 다시 `/ready`를 보내면 새 판 `/start`(문제·전선 색·실수 모두 새로). 들켰을 때(MissionState.reset)는 문제, 방별 전선 색, 모은 전선, 자른 전선이 처음으로 돌아가고 실수와 시간은 그대로.
