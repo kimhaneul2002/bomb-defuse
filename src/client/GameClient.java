@@ -3,6 +3,8 @@ package client;
 import common.Constants;
 import common.Protocol;
 import common.Role;
+import common.Room;
+import common.WireColor;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -48,7 +50,8 @@ public class GameClient {
     // ---- 가운데 카드 이름 ----
     public static final String CARD_BRIEFING = "BRIEFING";
     public static final String CARD_HALL = "HALL";
-    // 12주차~: CARD_SECURITY, CARD_LOBBY, CARD_RESULT ... 를 여기에 추가
+    public static final String CARD_LOBBY = "LOBBY";      // 12주차: 로비 금고 (해체반 문제 / 전문가 매뉴얼)
+    public static final String CARD_RESULT = "RESULT";    // 12주차: 성공·실패
 
     private Socket socket;
     private PrintWriter out;
@@ -70,6 +73,15 @@ public class GameClient {
     private JPanel center;
     private CardLayout cards;
     private HallPanel hallPanel;
+    private LobbyGame lobbyGame;
+    private ExpertPanel expertPanel;   // 전문가만: 탭 "매뉴얼 | 관제 | 폭탄"
+    private ResultPanel resultPanel;
+    // 결과 화면에 쓸 값 (서버가 보낸 것만 기록)
+    private int timeLeft = Constants.TIME_LIMIT_SEC;
+    private int mistakes;
+    private final java.util.List<WireColor> cutOk = new java.util.ArrayList<>();
+    /** 클리어한 방 -> 얻은 전선 (/clear 로 채우고, 들키면 비운다) */
+    private final java.util.Map<Room, WireColor> wires = new java.util.EnumMap<>(Room.class);
     private JButton readyBtn;
     private JLabel readyLabel;
     private boolean started;
@@ -195,12 +207,22 @@ public class GameClient {
         started = true;
         topBar.setPlace("복도");
         statusBar.resetAll();
+        wires.clear();
+        mistakes = 0;
+        cutOk.clear();
+        timeLeft = Constants.TIME_LIMIT_SEC;
+        topBar.setTitleText("COOP DEFUSE");
+        // 지난 판이 방 안에서 끝났으면 복도 화면에 방이 남아 있다 (/exit 를 못 받음). 새 판은 복도에서.
+        hallPanel.setRoom(null);
+        hallPanel.setLocked(true);   // 카드키도 처음으로 (서버 FieldState.reset 과 같이)
         showCard(CARD_HALL);
+        if (expertPanel != null) expertPanel.newGame();
         chatPanel.appendSystem("게임 시작! 제한 시간 " + Constants.TIME_LIMIT_SEC / 60 + "분");
         hallPanel.requestFocusInWindow();
     }
 
     void onTimer(int sec) {
+        timeLeft = sec;
         topBar.setTime(sec);
     }
 
@@ -208,11 +230,115 @@ public class GameClient {
         chatPanel.appendChat(who, text);
     }
 
-    /** 12주차에 ResultPanel 로 바꾼다. 지금은 알림만. */
+    /** /result win | /result lose time|mistake : 결과 화면으로 바꾼다. */
     void onResult(String result, String reason) {
-        String msg = Protocol.WIN.equals(result) ? "해체 성공!" : "해체 실패 (" + reason + ")";
-        chatPanel.appendSystem(msg);
-        topBar.setTitleText(msg);
+        boolean win = Protocol.WIN.equals(result);
+        started = false;
+        StringBuilder names = new StringBuilder();
+        for (WireColor c : cutOk) names.append(names.length() == 0 ? "" : " · ").append(LobbyGame.wireName(c));
+        resultPanel.show(win, reason, timeLeft, mistakes, cutOk.size(), names.toString());
+        topBar.setPlace("RESULT");
+        topBar.setTitleText(win ? "작전 종료 · 해체 성공" : "작전 종료 · 해체 실패");
+        showCard(CARD_RESULT);
+        chatPanel.appendSystem(win ? "해체 성공!"
+                : "해체 실패 (" + ("mistake".equals(reason) ? "실수 " + Constants.MAX_MISTAKES + "회" : "시간 종료") + ")");
+    }
+
+    /** /cut 색 ok|bad : 전문가가 전선을 잘랐다 */
+    void onCut(WireColor c, boolean ok) {
+        if (ok && !cutOk.contains(c)) cutOk.add(c);
+        if (expertPanel != null) expertPanel.onCut(c, ok);
+        chatPanel.appendSystem(LobbyGame.wireName(c) + " 전선 절단 " + (ok ? "성공" : "실패 (다른 색)"));
+    }
+
+    /** 결과 화면 버튼: 브리핑으로 돌아간다. retry 면 바로 준비 완료(/ready)까지 보낸다. */
+    private void backToBriefing(boolean retry) {
+        resultPanel.disableButtons();
+        topBar.setPlace("대기실");
+        topBar.setTitleText("COOP DEFUSE");
+        readyBtn.setEnabled(!retry);
+        readyLabel.setText(retry ? "상대가 준비하기를 기다리는 중..." : " ");
+        if (retry) send(Protocol.make(Protocol.READY));
+        showCard(CARD_BRIEFING);
+    }
+
+    /** /puzzle 방 값... : 해체반에게 온 미니게임 문제. 그 방 화면으로 바꾼다. */
+    void onPuzzle(String[] a) {
+        Room r = Room.valueOf(a[0]);
+        if (r == Room.LOBBY) {
+            String[] symbols = java.util.Arrays.copyOfRange(a, 2, a.length);
+            lobbyGame.showPuzzle(WireColor.valueOf(a[1]), symbols);
+            topBar.setTitleText("로비 · 금고 기호 변환");
+            showCard(CARD_LOBBY);
+        }
+        // 13주차: WAREHOUSE, OFFICE
+    }
+
+    /** /manual 방 값... : 전문가에게 온 매뉴얼. ExpertPanel 의 매뉴얼 탭에 넣고 그 탭을 연다. */
+    void onManual(String[] a) {
+        Room r = Room.valueOf(a[0]);
+        if (r == Room.LOBBY) {
+            lobbyGame.showManual(LobbyGame.parseTable(a, 1));
+            manualRoom = "로비";
+            expertPanel.setManual(lobbyGame);
+        }
+        // 13주차: WAREHOUSE, OFFICE
+    }
+
+    private String manualRoom = "";
+
+    /** 전문가 제목줄: 매뉴얼 탭이면 "매뉴얼 · 방", 관제 탭이면 "서버실 · 건물 전체 관제" */
+    private void updateExpertTitle() {
+        if (!started) return;
+        switch (expertPanel.getShown()) {
+            case MANUAL: topBar.setTitleText("매뉴얼 · " + manualRoom); break;
+            case BOMB:   topBar.setTitleText("서버실 · 폭탄 해체"); break;
+            default:     topBar.setTitleText("서버실 · 건물 전체 관제");
+        }
+    }
+
+    /** /clear 방 색 : 미션 클리어, 전선 획득. 같은 방이 다시 와도 한 번만 센다. */
+    void onClear(Room r, WireColor c) {
+        boolean first = wires.put(r, c) == null;
+        statusBar.setRoomCleared(r, true);
+        statusBar.setWires(wires.size());
+        if (r == Room.LOBBY) lobbyGame.setCleared(c);
+        if (expertPanel != null) expertPanel.setCollected(wires);
+        if (first) {
+            chatPanel.appendSystem(StatusBar.roomName(r) + " 클리어! " + LobbyGame.wireName(c) + " 전선을 얻었습니다 ("
+                    + wires.size() + "/" + Constants.WIRES_TO_COLLECT + ").");
+        }
+    }
+
+    /** /mistake 실수수 */
+    void onMistake(int n) {
+        mistakes = n;
+        statusBar.setMistakes(n);
+        if (expertPanel != null) expertPanel.setMistakes(n);
+        lobbyGame.setWrong(n);
+        chatPanel.appendSystem("틀렸습니다. 실수 " + n + "/" + Constants.MAX_MISTAKES);
+    }
+
+    /** 들켰을 때: 모은 전선을 비운다. (상태 줄 표시는 하늘 onCaught 가 처음으로 돌린다) */
+    void clearWires() {
+        wires.clear();
+        cutOk.clear();
+        if (expertPanel != null) {
+            expertPanel.newGame();          // 폭탄도 처음으로 (서버 MissionState.reset 과 같이)
+            expertPanel.setMistakes(mistakes);
+        }
+    }
+
+    /** 해체반이 방에서 나왔거나 들켰을 때: 가운데를 복도로 되돌린다. */
+    void onRoomExit() {
+        if (!started) return;
+        if (expertPanel != null) {
+            expertPanel.setManual(null);   // 관제 탭으로
+            return;
+        }
+        topBar.setTitleText("COOP DEFUSE");
+        showCard(CARD_HALL);
+        hallPanel.requestFocusInWindow();
     }
 
     void onDisconnected() {
@@ -244,11 +370,25 @@ public class GameClient {
         cards = new CardLayout();
         center = new JPanel(cards);
         center.setBackground(UiStyle.BG);
-        center.setPreferredSize(new Dimension(UiStyle.MAP_AREA_W + UiStyle.GAP + UiStyle.SIDE_W, UiStyle.MAP_AREA_H));
+        boolean expert = role == Role.EXPERT;
+        int centerH = UiStyle.MAP_AREA_H + (expert ? ExpertPanel.TAB_H : 0);
+        center.setPreferredSize(new Dimension(UiStyle.MAP_AREA_W + UiStyle.GAP + UiStyle.SIDE_W, centerH));
         center.add(buildBriefing(), CARD_BRIEFING);
-        // 해체반은 복도, 전문가는 전체 맵. (전문가는 13주차에 ExpertPanel 의 관제 탭으로 옮긴다)
+        // 해체반은 복도 카드에 HallPanel, 전문가는 ExpertPanel(탭) 안 관제 탭에 HallPanel(EXPERT)
         hallPanel = new HallPanel(role);
-        center.add(hallPanel, CARD_HALL);
+        lobbyGame = new LobbyGame(role);
+        lobbyGame.setSender(this::send);
+        if (expert) {
+            expertPanel = new ExpertPanel(hallPanel);
+            expertPanel.setOnTabChange(this::updateExpertTitle);
+            expertPanel.setSender(this::send);
+            center.add(expertPanel, CARD_HALL);
+        } else {
+            center.add(hallPanel, CARD_HALL);
+            center.add(lobbyGame, CARD_LOBBY);
+        }
+        resultPanel = new ResultPanel(() -> backToBriefing(false), () -> backToBriefing(true));
+        center.add(resultPanel, CARD_RESULT);
         cards.show(center, CARD_BRIEFING);
 
         JPanel south = new JPanel();
@@ -258,9 +398,10 @@ public class GameClient {
         south.add(gap(8));
         south.add(chatPanel);
 
-        JPanel body = new JPanel(new BorderLayout(0, 16));
+        // 전문가는 탭 줄(TAB_H)만큼 위 여백과 사이 간격을 줄여 창 높이를 맞춘다
+        JPanel body = new JPanel(new BorderLayout(0, expert ? 8 : 16));
         body.setBackground(UiStyle.BG);
-        body.setBorder(BorderFactory.createEmptyBorder(16, UiStyle.PAD, UiStyle.PAD, UiStyle.PAD));
+        body.setBorder(BorderFactory.createEmptyBorder(expert ? 4 : 16, UiStyle.PAD, UiStyle.PAD, UiStyle.PAD));
         body.add(center, BorderLayout.CENTER);
         body.add(south, BorderLayout.SOUTH);
 

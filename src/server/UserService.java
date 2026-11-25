@@ -119,8 +119,8 @@ public class UserService extends Thread {
             // case Protocol.CCTV_OFF: field.cctvOff(role, m.args()); break;
 
             // ---- 동건 ----
-            // case Protocol.SUBMIT:   mission.submit(role, m.rest); break;   (12주차)
-            // case Protocol.CUT:      bomb.cut(role, m.args()); break;       (12주차)
+            case Protocol.SUBMIT:   mission.submit(role, m.rest); break;
+            case Protocol.CUT:      bomb.cut(role, m.args()); break;
 
             default:
                 error("알 수 없는 명령입니다: " + m.cmd);

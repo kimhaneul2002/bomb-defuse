@@ -38,6 +38,6 @@ public class GameState {
         phase = GamePhase.WAITING;
         timeLeft = Constants.TIME_LIMIT_SEC;
         field.reset();   // 하늘: 해체반을 건물 밖 시작 지점으로
-        // 12주차: mission.newGame()
+        mission.newGame();   // 동건: 방별 전선 색, 문제 새로
     }
 }

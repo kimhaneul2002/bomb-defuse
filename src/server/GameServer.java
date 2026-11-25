@@ -34,8 +34,8 @@ public class GameServer {
     // 로직 객체 (서버에 하나씩)
     // FieldLogic 은 하늘 담당. 생성자에 넘길 값이 생기면 아래 한 줄만 고친다.
     private final FieldLogic fieldLogic = new FieldLogic(this, state);
-    private final MissionLogic missionLogic = new MissionLogic();
     private final BombLogic bombLogic = new BombLogic(this, state);
+    private final MissionLogic missionLogic = new MissionLogic(this, state, bombLogic);
 
     /** 로그인한 접속자 (역할 -> 접속자). 아래 synchronized 메서드 안에서만 읽고 쓴다. */
     private final Map<Role, UserService> users = new EnumMap<>(Role.class);
@@ -86,16 +86,16 @@ public class GameServer {
     /** 역할 자리를 잡는다. 성공하면 null, 실패하면 거절 이유. */
     public synchronized String login(UserService u, Role role) {
         if (users.containsKey(role)) return "이미 다른 사람이 고른 역할입니다 (" + role + ")";
-        if (state.getPhase() != GamePhase.WAITING) return "이미 게임이 진행 중입니다";
+        if (state.getPhase() == GamePhase.PLAYING) return "이미 게임이 진행 중입니다";
         users.put(role, u);
         u.send(Protocol.make(Protocol.JOINED, role));
         log(u.getNickname() + " 로그인 (" + role + "), 접속 " + users.size() + "/2");
         return null;
     }
 
-    /** 브리핑 준비 완료. 두 역할이 모두 준비되면 게임을 시작한다. */
+    /** 브리핑 준비 완료. 두 역할이 모두 준비되면 게임을 시작한다. (판이 끝난 뒤 다시 하기도 같은 길) */
     public synchronized void ready(Role role) {
-        if (state.getPhase() != GamePhase.WAITING) return;
+        if (state.getPhase() == GamePhase.PLAYING) return;
         ready.add(role);
         log(role + " 준비 완료 (" + ready.size() + "/2)");
         if (ready.size() == Role.values().length && users.size() == Role.values().length) {
@@ -104,6 +104,7 @@ public class GameServer {
     }
 
     private void startGame() {
+        ready.clear();   // 다음 판은 다시 둘 다 /ready
         state.reset();
         state.setPhase(GamePhase.PLAYING);
         log("게임 시작");
@@ -119,14 +120,23 @@ public class GameServer {
         users.remove(role);
         ready.remove(role);
         log(u.getNickname() + " 나감 (" + role + "), 접속 " + users.size() + "/2");
-        if (state.getPhase() != GamePhase.WAITING) {
+        if (state.getPhase() == GamePhase.PLAYING) {
             stopTick();
             state.reset();
             broadcast(Protocol.make(Protocol.ERROR, "상대가 접속을 끊었습니다. 새 상대를 기다립니다"));
         }
     }
 
-    /** 게임이 끝났을 때 (BombLogic 등에서 부른다). 타이머를 멈춘다. */
+    /**
+     * 판이 끝났을 때 (BombLogic 이 /result 를 보낸 뒤). 타이머를 멈춘다.
+     * 결과 화면에서 두 사람이 다시 /ready 를 보내면 startGame 이 상태를 새로 만든다.
+     */
+    public synchronized void endGame() {
+        stopTick();
+        ready.clear();
+    }
+
+    /** 타이머 스레드를 멈춘다. */
     public synchronized void stopTick() {
         if (tick != null) {
             tick.stopTick();

@@ -5,6 +5,7 @@ import common.Protocol.Message;
 import common.MapData;
 import common.Role;
 import common.Room;
+import common.WireColor;
 
 import javax.swing.SwingUtilities;
 import java.io.BufferedReader;
@@ -55,7 +56,11 @@ public class ListenNetwork extends Thread {
                 case Protocol.TIMER:  client.onTimer(Integer.parseInt(m.rest)); break;
                 case Protocol.CHAT:   client.onChat(m.first(), m.afterFirst()); break;
                 case Protocol.RESULT: client.onResult(m.first(), m.afterFirst()); break;
-                // 12주차~: /clear, /mistake
+                case Protocol.PUZZLE: client.onPuzzle(m.args()); break;
+                case Protocol.MANUAL: client.onManual(m.args()); break;
+                case Protocol.CLEAR:  client.onClear(Room.valueOf(m.args()[0]), WireColor.valueOf(m.args()[1])); break;
+                case Protocol.MISTAKE: client.onMistake(Integer.parseInt(m.rest)); break;
+                case Protocol.CUT:    client.onCut(WireColor.valueOf(m.args()[0]), Protocol.OK.equals(m.args()[1])); break;
 
                 // ---- 하늘 ----
                 case Protocol.POS:    onPos(Integer.parseInt(m.args()[0]), Integer.parseInt(m.args()[1])); break;
@@ -101,6 +106,7 @@ public class ListenNetwork extends Thread {
 
     private void onExit(Room r) {
         hall().setRoom(null);   // 위치 표시는 뒤따라 오는 /pos 가 고친다
+        client.onRoomExit();    // 동건: 방 화면 -> 복도 화면
         client.getChatPanel().appendSystem("해체반이 " + MapData.nameOf(r) + "에서 나왔습니다.");
     }
 
@@ -115,6 +121,8 @@ public class ListenNetwork extends Thread {
 
     private void onCaught() {
         hall().showCaught();
+        client.onRoomExit();    // 동건: 방 화면이었으면 복도 화면으로
+        client.clearWires();    // 동건: 모은 전선 비우기
         // 들키면 카드키, 방, 전선은 처음으로 (실수는 그대로)
         StatusBar sb = client.getStatusBar();
         sb.setCardKey(false);
