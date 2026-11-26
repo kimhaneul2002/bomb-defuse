@@ -116,7 +116,7 @@ public class UserService extends Thread {
             case Protocol.MOVE:     field.move(role, m.args()); break;
             case Protocol.ENTER:    field.enter(role, m.args(), mission); break;
             case Protocol.EXIT:     field.exit(role); break;
-            // case Protocol.CCTV_OFF: field.cctvOff(role, m.args()); break;
+            case Protocol.CCTV_OFF: field.cctvOff(role, m.args()); break;
 
             // ---- 동건 ----
             case Protocol.SUBMIT:   mission.submit(role, m.rest); break;

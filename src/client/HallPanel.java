@@ -49,6 +49,7 @@ public class HallPanel extends JPanel {
     private Consumer<String> sender;          // 서버로 보내기 (없으면 혼자 테스트 모드)
     private Runnable chatFocus;               // Enter 를 누르면 채팅 입력칸으로
     private final SecurityPanel security;     // 보안실 화면 (해체반만, 맵 자리에 띄움)
+    private final CctvPanel cctvPanel;        // CCTV 목록과 끄기 버튼 (전문가만, 오른쪽 칸에 넣음)
 
     // 서버가 보내 준 값 (EDT에서만 읽고 쓴다)
     private int dx = MapData.START_X, dy = MapData.START_Y;   // 해체반 위치
@@ -57,6 +58,11 @@ public class HallPanel extends JPanel {
     private int gx = -1, gy = -1, gdir = 1;                   // 경비 (아직 안 받았으면 -1)
     private boolean caughtShow = false;                       // 들킴 안내를 보이는 중
     private int cx = -1, cy = -1;                             // 들킨 자리 (안내하는 동안 표시)
+    private String caughtBy = "";                             // 들킨 원인 (경비, CCTV 1 ...)
+    private String facing = "down";                           // 해체반이 바라보는 쪽 (이미지 고르기)
+    private final Room[] cctvRoom = new Room[Constants.CCTV_COUNT];   // CCTV 위치 (전문가만 받는다)
+    private final boolean[] cctvOn = new boolean[Constants.CCTV_COUNT];
+    private int blocked = 0;                                  // 이 번호 CCTV 앞에서 대기 중 (0이면 없음)
     private final Timer caughtTimer;
 
     public HallPanel(Role role) {
@@ -70,6 +76,11 @@ public class HallPanel extends JPanel {
         security.setBounds(0, 0, UiStyle.MAP_AREA_W, UiStyle.MAP_AREA_H);
         security.setVisible(false);
         add(security);
+
+        cctvPanel = new CctvPanel(this::send);
+        cctvPanel.setBounds(SIDE_X + 16, 176, CctvPanel.W, CctvPanel.H);
+        cctvPanel.setVisible(role == Role.EXPERT);
+        add(cctvPanel);
 
         caughtTimer = new Timer(CAUGHT_SHOW_MS, e -> {
             caughtShow = false;
@@ -99,6 +110,10 @@ public class HallPanel extends JPanel {
 
     /** /pos x y */
     public void setDefuser(int x, int y) {
+        if (x > dx) facing = "right";
+        else if (x < dx) facing = "left";
+        else if (y < dy) facing = "up";
+        else if (y > dy) facing = "down";
         dx = x;
         dy = y;
         repaint();
@@ -128,8 +143,27 @@ public class HallPanel extends JPanel {
         repaint();
     }
 
-    /** /caught : 들킴 안내를 잠깐 보여 준다. 위치와 잠금은 뒤따라 오는 /pos, /locked 가 바꾼다. */
-    public void showCaught() {
+    /** /cctv 번호 방 on|off 꺼진남은초 재사용남은초 (전문가만 받는다) */
+    public void setCctv(int n, Room room, boolean on, int offSec, int coolSec) {
+        if (n < 1 || n > Constants.CCTV_COUNT) return;
+        cctvRoom[n - 1] = room;
+        cctvOn[n - 1] = on;
+        cctvPanel.set(n, room, on, offSec, coolSec);
+        repaint();
+    }
+
+    /** /blocked 번호 이면 그 번호, /blocked off 면 0 */
+    public void setBlocked(int n) {
+        blocked = n;
+        cctvPanel.setBlocked(n);
+        repaint();
+    }
+
+    /** /caught 원인 : 들킴 안내를 잠깐 보여 준다. 위치와 잠금은 뒤따라 오는 /pos, /locked 가 바꾼다. */
+    public void showCaught(String cause) {
+        caughtBy = cause;
+        blocked = 0;
+        cctvPanel.setBlocked(0);
         cx = dx;   // /pos 18 14 가 오기 전 마지막 위치 = 들킨 자리
         cy = dy;
         setRoom(null);
@@ -184,6 +218,9 @@ public class HallPanel extends JPanel {
             if (r == Room.SECURITY || !locked) setRoom(r);
         } else if (Protocol.EXIT.equals(m.cmd)) {
             setRoom(null);
+        } else if (Protocol.CCTV_OFF.equals(m.cmd)) {
+            int n = Integer.parseInt(m.rest);
+            setCctv(n, cctvRoom[n - 1], false, Constants.CCTV_OFF_SEC, Constants.CCTV_COOLDOWN_SEC);
         }
         requestFocusInWindow();
     }
@@ -203,9 +240,10 @@ public class HallPanel extends JPanel {
 
         drawTiles(g);
         drawBlocks(g);
+        if (role == Role.EXPERT) drawCctv(g);   // 해체반은 CCTV를 못 본다
         drawGuard(g);
+        if (role == Role.DEFUSER) drawFog(g);   // 시야 밖은 어둡게 (경비도 가려진다)
         drawDefuser(g);
-        // 13주차: 해체반 시야(마름모 5칸) 밖을 어둡게, CCTV
 
         g.setFont(UiStyle.mono(Font.PLAIN, 11));
         g.setColor(UiStyle.SUBTEXT);
@@ -237,15 +275,19 @@ public class HallPanel extends JPanel {
                 int k = MapData.tile(x, y);
                 int px = OX + x * T, py = OY + y * T;
                 if (k == MapData.HALL) {
-                    g.setColor(UiStyle.BG);
-                    g.fillRect(px, py, T, T);
-                    g.setColor(UiStyle.LINE);
-                    g.drawRect(px, py, T, T);
+                    if (!Images.draw(g, (x + y) % 2 == 0 ? "floor_a.png" : "floor_b.png", px, py, T)) {
+                        g.setColor(UiStyle.BG);
+                        g.fillRect(px, py, T, T);
+                        g.setColor(UiStyle.LINE);
+                        g.drawRect(px, py, T, T);
+                    }
                 } else if (k == MapData.DOOR) {
                     Room r = MapData.doorAt(x, y);
                     boolean red = r == Room.SERVER || (isMissionRoom(r) && locked);
-                    g.setColor(red ? UiStyle.DANGER : UiStyle.ACCENT);
-                    g.fillRect(px + 2, py + 4, T - 4, T - 8);
+                    if (!Images.draw(g, red ? "door_closed.png" : "door_open.png", px, py, T)) {
+                        g.setColor(red ? UiStyle.DANGER : UiStyle.ACCENT);
+                        g.fillRect(px + 2, py + 4, T - 4, T - 8);
+                    }
                 }
             }
         }
@@ -289,16 +331,69 @@ public class HallPanel extends JPanel {
         }
     }
 
+    /** 해체반 시야: 해체반에서 |dx|+|dy| 가 5칸보다 먼 복도·문 칸을 어둡게 덮는다 (마름모 모양) */
+    private void drawFog(Graphics2D g) {
+        g.setColor(alpha(UiStyle.BG, 225));
+        for (int y = 0; y < Constants.MAP_H; y++) {
+            for (int x = 0; x < Constants.MAP_W; x++) {
+                int k = MapData.tile(x, y);
+                if (k != MapData.HALL && k != MapData.DOOR) continue;
+                if (inVision(x, y)) continue;
+                g.fillRect(OX + x * T, OY + y * T, T, T);
+            }
+        }
+    }
+
+    /** 해체반 시야 안인가 (마름모, VISION_RADIUS 칸) */
+    private boolean inVision(int x, int y) {
+        return Math.abs(x - dx) + Math.abs(y - dy) <= Constants.VISION_RADIUS;
+    }
+
+    /** CCTV (전문가 화면): 문 옆에 카메라, 문 바로 앞 가로 3칸이 감시 범위. 켜져 있으면 빨강, 꺼지면 점선 */
+    private void drawCctv(Graphics2D g) {
+        for (int i = 0; i < Constants.CCTV_COUNT; i++) {
+            Room r = cctvRoom[i];
+            if (r == null) continue;
+            int x = MapData.doorX(r), y = MapData.doorY(r);
+            int px = OX + x * T, py = OY + y * T;
+            int zx = px - T, zy = py + T;   // 감시 범위: 문 앞 줄, 가로 3칸
+            if (cctvOn[i]) {
+                g.setColor(alpha(UiStyle.DANGER, 80));
+                g.fillRect(zx, zy, 3 * T, T);
+                g.setColor(UiStyle.DANGER);
+                g.drawRect(zx, zy, 3 * T - 1, T - 1);
+            } else {
+                g.setColor(UiStyle.SUBTEXT);
+                g.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{3, 3}, 0));
+                g.drawRect(zx, zy, 3 * T - 1, T - 1);
+                g.setStroke(new BasicStroke(1));
+            }
+            // 카메라: 문 왼쪽 위 방 상자 위에
+            int cxp = px - T, cyp = py - T + 4;
+            if (!Images.draw(g, "cctv.png", cxp, cyp, T)) {
+                g.setColor(cctvOn[i] ? UiStyle.DANGER : UiStyle.SUBTEXT);
+                g.fillRoundRect(cxp + 3, cyp + 6, T - 6, T - 12, 4, 4);
+            }
+            g.setFont(UiStyle.mono(Font.BOLD, 11));
+            g.setColor(cctvOn[i] ? UiStyle.DANGER : UiStyle.SUBTEXT);
+            g.drawString(String.valueOf(i + 1), cxp - 8, cyp + 15);
+        }
+    }
+
     /** 경비: 몸 1칸 + 바라보는 쪽 손전등 2칸 */
     private void drawGuard(Graphics2D g) {
         if (gx < 0) return;
+        boolean fog = role == Role.DEFUSER;   // 해체반은 시야 안에 있는 칸만 보인다
         g.setColor(alpha(UiStyle.DANGER, 150));
         for (int i = 1; i <= Constants.GUARD_LIGHT; i++) {
             int lx = gx + gdir * i;
             if (lx < Constants.HALL_LEFT || lx > Constants.HALL_RIGHT) continue;
+            if (fog && !inVision(lx, gy)) continue;
             g.fillRect(OX + lx * T + 1, OY + gy * T + 1, T - 1, T - 1);
         }
+        if (fog && !inVision(gx, gy)) return;
         int px = OX + gx * T, py = OY + gy * T;
+        if (Images.draw(g, gdir > 0 ? "guard_right.png" : "guard_left.png", px, py, T)) return;
         g.setColor(UiStyle.DANGER);
         g.fillRoundRect(px + 3, py + 3, T - 6, T - 6, 6, 6);
         g.setColor(UiStyle.BG);
@@ -310,10 +405,19 @@ public class HallPanel extends JPanel {
     private void drawDefuser(Graphics2D g) {
         if (inRoom != null) return;   // 방 안이면 복도에 안 그린다
         int px = OX + dx * T, py = OY + dy * T;
-        g.setColor(UiStyle.ACCENT);
-        g.fillOval(px + 3, py + 3, T - 6, T - 6);
-        g.setColor(UiStyle.BG);
-        g.drawOval(px + 3, py + 3, T - 6, T - 6);
+        if (!Images.draw(g, "defuser_" + facing + ".png", px, py, T)) {
+            g.setColor(UiStyle.ACCENT);
+            g.fillOval(px + 3, py + 3, T - 6, T - 6);
+            g.setColor(UiStyle.BG);
+            g.drawOval(px + 3, py + 3, T - 6, T - 6);
+        }
+        if (blocked > 0) {
+            // CCTV 앞에서 대기 중: 해체반 둘레에 빨간 테두리
+            g.setColor(UiStyle.DANGER);
+            g.setStroke(new BasicStroke(2));
+            g.drawOval(px, py, T, T);
+            g.setStroke(new BasicStroke(1));
+        }
         g.setFont(UiStyle.sans(Font.PLAIN, 11));
         g.setColor(UiStyle.ACCENT);
         String label = role == Role.DEFUSER ? "나" : "해체반";
@@ -330,7 +434,7 @@ public class HallPanel extends JPanel {
         g.drawString(MapData.nameOf(inRoom) + " 안", 40, 190);
         g.setColor(UiStyle.SUBTEXT);
         g.setFont(UiStyle.sans(Font.PLAIN, 16));
-        g.drawString("방 화면은 동건 12주차에 붙습니다.", 40, 222);
+        g.drawString("이 방 화면은 동건 13주차에 붙습니다.", 40, 222);
         g.drawString("Q: 나가기 (임시)", 40, 248);
     }
 
@@ -355,14 +459,14 @@ public class HallPanel extends JPanel {
             g.setFont(UiStyle.sans(Font.BOLD, 26));
             g.drawString("들켰습니다.", x + 20, y + 58);
             g.setFont(UiStyle.sans(Font.PLAIN, 14));
-            g.drawString("건물 밖으로 복귀 · 남은 시간은 유지됩니다.", x + 20, y + 82);
+            g.drawString(caughtBy + "에 들킴 · 건물 밖으로 복귀 · 남은 시간은 유지됩니다.", x + 20, y + 82);
         } else {
             int x = OX, y = OY + 13 * T + 2, w = MAP_PX_W, h = 3 * T - 4;
             g.setColor(dim(UiStyle.DANGER).brighter());
             g.fillRoundRect(x, y, w, h, 8, 8);
             g.setColor(UiStyle.TEXT);
             g.setFont(UiStyle.sans(Font.PLAIN, 15));
-            g.drawString("해체반 발각 · 진행 초기화", x + 16, y + h / 2 + 6);
+            g.drawString("해체반 발각 (" + caughtBy + ") · 진행 초기화, CCTV 위치 변경", x + 16, y + h / 2 + 6);
         }
     }
 
@@ -376,6 +480,8 @@ public class HallPanel extends JPanel {
             String title, l1, l2;
             if (caughtShow) {
                 title = "다시 침투하세요"; l1 = "카드키와 미션이"; l2 = "초기화되었습니다.";
+            } else if (blocked > 0) {
+                title = "문 앞 CCTV 감시 중"; l1 = "전문가가 CCTV " + blocked + "을(를) 끌 때까지"; l2 = "움직일 수 없습니다.";
             } else if (inRoom == Room.SECURITY) {
                 title = "출입 권한 확보"; l1 = "카드키를 얻었습니다."; l2 = "이제 세 방에 들어갈 수 있습니다.";
             } else if (inRoom != null) {
@@ -389,7 +495,7 @@ public class HallPanel extends JPanel {
             g.setColor(UiStyle.ACCENT);
             g.drawString("OBJECTIVE", tx, 28);
             g.setFont(UiStyle.sans(Font.BOLD, 18));
-            g.setColor(caughtShow ? UiStyle.DANGER : UiStyle.TEXT);
+            g.setColor(caughtShow || blocked > 0 ? UiStyle.DANGER : UiStyle.TEXT);
             g.drawString(title, tx, 64);
             g.setFont(UiStyle.sans(Font.PLAIN, 13));
             g.setColor(UiStyle.SUBTEXT);
@@ -413,22 +519,22 @@ public class HallPanel extends JPanel {
             g.drawString("SURVEILLANCE", tx, 28);
             g.setFont(UiStyle.sans(Font.BOLD, 18));
             g.setColor(UiStyle.TEXT);
-            g.drawString("해체반 위치", tx, 64);
+            g.drawString("해체반 위치", tx, 56);
             g.setFont(UiStyle.mono(Font.PLAIN, 14));
             g.setColor(UiStyle.ACCENT);
-            g.drawString(inRoom == null ? "(" + dx + ", " + dy + ")" : MapData.nameOf(inRoom) + " 안", tx, 90);
+            g.drawString(inRoom == null ? "(" + dx + ", " + dy + ")" : MapData.nameOf(inRoom) + " 안", tx, 78);
             g.setFont(UiStyle.sans(Font.BOLD, 18));
             g.setColor(UiStyle.TEXT);
-            g.drawString("경비 위치", tx, 130);
+            g.drawString("경비 위치", tx, 108);
             g.setFont(UiStyle.mono(Font.PLAIN, 14));
             g.setColor(UiStyle.DANGER);
-            g.drawString(gx < 0 ? "-" : "(" + gx + ", " + gy + ") " + (gdir > 0 ? "→" : "←"), tx, 156);
+            g.drawString(gx < 0 ? "-" : "(" + gx + ", " + gy + ") " + (gdir > 0 ? "→" : "←"), tx, 130);
             g.setFont(UiStyle.sans(Font.PLAIN, 13));
             g.setColor(locked ? UiStyle.DANGER : UiStyle.ACCENT);
-            g.drawString(locked ? "방 잠김 · 카드키 없음" : "방 열림 · 카드키 있음", tx, 196);
+            g.drawString(locked ? "방 잠김 · 카드키 없음" : "방 열림 · 카드키 있음", tx, 158);
+            // 176 ~ 348: CctvPanel (CCTV 1, 2 와 끄기 버튼)
             g.setColor(UiStyle.SUBTEXT);
-            g.drawString("CCTV 목록은 13주차", tx, 236);
-            g.drawString("Enter  채팅", tx, 262);
+            g.drawString("Enter  채팅", tx, 380);
             g.drawString("차단 " + Constants.CCTV_OFF_SEC + "초 / 재사용 " + Constants.CCTV_COOLDOWN_SEC + "초", tx, 400);
         }
     }
@@ -443,6 +549,8 @@ public class HallPanel extends JPanel {
             f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             HallPanel p = new HallPanel(r);
             p.setGuard(5, 7, 1);
+            p.setCctv(1, Room.LOBBY, true, 0, 0);
+            p.setCctv(2, Room.OFFICE, true, 0, 0);
             f.setContentPane(p);
             f.pack();
             f.setResizable(false);

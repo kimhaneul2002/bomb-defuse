@@ -68,7 +68,9 @@ public class ListenNetwork extends Thread {
                 case Protocol.EXIT:   onExit(Room.valueOf(m.rest)); break;
                 case Protocol.LOCKED: onLocked(Protocol.ON.equals(m.rest)); break;
                 case Protocol.GUARD:  onGuard(m.args()); break;
-                case Protocol.CAUGHT: onCaught(); break;
+                case Protocol.CAUGHT: onCaught(m.args()); break;
+                case Protocol.CCTV:   onCctv(m.args()); break;
+                case Protocol.BLOCKED: onBlocked(m.rest); break;
 
                 default:
                     System.out.println("[클라이언트] 처리하지 않는 메시지: " + m);
@@ -119,8 +121,28 @@ public class ListenNetwork extends Thread {
         hall().setGuard(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
     }
 
-    private void onCaught() {
-        hall().showCaught();
+    /** /cctv 번호 방 on|off 꺼진남은초 재사용남은초 (전문가만 받는다) */
+    private void onCctv(String[] a) {
+        hall().setCctv(Integer.parseInt(a[0]), Room.valueOf(a[1]), Protocol.ON.equals(a[2]),
+                Integer.parseInt(a[3]), Integer.parseInt(a[4]));
+    }
+
+    /** /blocked 번호 | off : 방에서 나왔는데 문 앞 CCTV가 켜져 있어 대기 */
+    private void onBlocked(String v) {
+        boolean off = Protocol.OFF.equals(v);
+        hall().setBlocked(off ? 0 : Integer.parseInt(v));
+        if (off) {
+            client.getChatPanel().appendSystem("CCTV가 꺼졌습니다. 5초 안에 문 앞을 벗어나세요.");
+        } else {
+            client.getChatPanel().appendSystem(client.getRole() == Role.DEFUSER
+                    ? "문 앞 CCTV " + v + "이(가) 켜져 있어 움직일 수 없습니다. 전문가에게 꺼 달라고 하세요."
+                    : "해체반이 CCTV " + v + " 앞에서 기다립니다. CCTV " + v + "을(를) 꺼 주세요.");
+        }
+    }
+
+    private void onCaught(String[] a) {
+        String cause = a.length >= 2 && Protocol.CCTV_CAUSE.equals(a[0]) ? "CCTV " + a[1] : "경비";
+        hall().showCaught(cause);
         client.onRoomExit();    // 동건: 방 화면이었으면 복도 화면으로
         client.clearWires();    // 동건: 모은 전선 비우기
         // 들키면 카드키, 방, 전선은 처음으로 (실수는 그대로)
@@ -129,7 +151,7 @@ public class ListenNetwork extends Thread {
         for (Room r : new Room[]{Room.LOBBY, Room.WAREHOUSE, Room.OFFICE}) sb.setRoomCleared(r, false);
         sb.setWires(0);
         client.getChatPanel().appendSystem(client.getRole() == Role.DEFUSER
-                ? "들켰습니다. 건물 밖으로 돌아갑니다. 카드키부터 다시 얻으세요."
-                : "해체반이 경비에게 들켰습니다. 진행이 초기화됩니다.");
+                ? cause + "에 들켰습니다. 건물 밖으로 돌아갑니다. 카드키부터 다시 얻으세요."
+                : "해체반이 " + cause + "에 들켰습니다. 진행이 초기화되고 CCTV 위치가 바뀝니다.");
     }
 }
