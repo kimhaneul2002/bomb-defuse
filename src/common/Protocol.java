@@ -21,7 +21,7 @@ public final class Protocol {
     public static final String ENTER      = "/enter";     // 방이름(Room)           [2주차]
     public static final String EXIT       = "/exit";      //                        [2주차]
     public static final String SUBMIT     = "/submit";    // 답                     [3주차]
-    public static final String CCTV_OFF   = "/cctvoff";   // CCTV번호(1~2)          [5주차]
+    public static final String CCTV_OFF   = "/cctvoff";   // CCTV번호(1~2)          [13주차] 전문가가 CCTV 끄기
     public static final String CUT        = "/cut";       // 색(WireColor)          [3주차]
 
     // ================= 서버 -> 클라이언트 =================
@@ -32,10 +32,11 @@ public final class Protocol {
     public static final String POS        = "/pos";       // x y                    [2주차] 해체반 위치
     public static final String LOCKED     = "/locked";    // on|off                 [12주차] 방 문 잠금
     public static final String GUARD      = "/guard";     // x y 방향(1|-1)         [12주차] 경비 위치, 바라보는 쪽
-    public static final String CAUGHT     = "/caught";    //                        [12주차] 들켜서 초기화
+    public static final String CAUGHT     = "/caught";    // guard | cctv 번호      [12~13주차] 들켜서 초기화, 원인
     public static final String CLEAR      = "/clear";     // 방이름 색              [3주차] 미션 클리어
     public static final String MISTAKE    = "/mistake";   // 현재 실수 수           [3주차]
-    public static final String CCTV       = "/cctv";      // 번호 방이름 on|off|cool초 [5주차]
+    public static final String CCTV       = "/cctv";      // 번호 방 on|off 꺼진남은초 재사용남은초 [13주차] (전문가에게)
+    public static final String BLOCKED    = "/blocked";   // 번호 | off             [13주차] 방에서 나왔는데 문 앞 CCTV가 켜져 있어 대기
     public static final String RESULT     = "/result";    // win|lose 이유          [3주차]
     public static final String PUZZLE     = "/puzzle";    // 방 값...               [12주차] 미니게임 문제 (해체반에게)
     public static final String MANUAL     = "/manual";    // 방 값...               [12주차] 미니게임 매뉴얼 (전문가에게)
@@ -46,6 +47,8 @@ public final class Protocol {
     // ================= 값 =================
     public static final String ON = "on";
     public static final String OFF = "off";
+    public static final String GUARD_CAUSE = "guard";   // /caught guard  [13주차]
+    public static final String CCTV_CAUSE = "cctv";     // /caught cctv 1 [13주차]
     public static final String WIN = "win";
     public static final String LOSE = "lose";
     public static final String OK = "ok";     // /cut 색 ok  : 맞는 전선을 잘랐다   [12주차]
