@@ -5,7 +5,6 @@ import common.MapData;
 import common.Protocol;
 import common.Room;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import java.awt.Dimension;
@@ -43,11 +42,9 @@ public class CctvPanel extends JPanel {
         setPreferredSize(new Dimension(W, H));
         for (int i = 0; i < Constants.CCTV_COUNT; i++) {
             int n = i + 1;
-            JButton b = new JButton("끄기");
+            JButton b = new FlatButton("끄기");
             b.setFont(UiStyle.sans(Font.BOLD, 13));
             b.setFocusable(false);   // 버튼이 키 입력(Enter 채팅)을 가져가지 않게
-            b.setFocusPainted(false);
-            b.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
             b.setBounds(W - 84, i * ROW_H + 36, 84, 28);
             b.addActionListener(e -> sender.accept(Protocol.make(Protocol.CCTV_OFF, n)));
             offBtn[i] = b;
