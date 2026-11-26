@@ -33,7 +33,7 @@ public final class Constants {
     public static final int GUARD_LANE_MAX_SEC = 12;
 
     // ---- 해체반 시야 ----
-    public static final int VISION_RADIUS = 4;      // 해체반 화면에서 보이는 칸 수 (13주차: 5 -> 4)
+    public static final int VISION_RADIUS = 2;      // 해체반 화면에서 보이는 칸 수 (13주차: 5 -> 2)
 
     // ---- CCTV ----
     public static final int CCTV_COUNT = 2;         // 방 입구 3곳 중 무작위 2곳

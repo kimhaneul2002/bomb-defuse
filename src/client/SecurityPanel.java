@@ -1,6 +1,5 @@
 package client;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import java.awt.Dimension;
@@ -17,7 +16,7 @@ import java.awt.RenderingHints;
  * 카드키는 서버가 입장할 때 준다. 이 화면은 보여 주기와 나가기(/exit)만 한다.
  */
 public class SecurityPanel extends JPanel {
-    private final JButton exitBtn = new JButton("보안실 나가기  →");
+    private final JButton exitBtn = new FlatButton("보안실 나가기  →");
 
     /** onExit: 나가기 버튼을 눌렀을 때 (HallPanel이 /exit 를 보낸다) */
     public SecurityPanel(Runnable onExit) {
@@ -28,8 +27,6 @@ public class SecurityPanel extends JPanel {
         exitBtn.setFont(UiStyle.sans(Font.BOLD, 16));
         exitBtn.setBackground(UiStyle.ACCENT);
         exitBtn.setForeground(UiStyle.BG);
-        exitBtn.setFocusPainted(false);
-        exitBtn.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
         exitBtn.setBounds(146, 340, 276, 40);
         exitBtn.addActionListener(e -> onExit.run());
         add(exitBtn);
