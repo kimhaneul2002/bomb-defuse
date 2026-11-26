@@ -284,7 +284,11 @@ public class HallPanel extends JPanel {
                 } else if (k == MapData.DOOR) {
                     Room r = MapData.doorAt(x, y);
                     boolean red = r == Room.SERVER || (isMissionRoom(r) && locked);
-                    if (!Images.draw(g, red ? "door_closed.png" : "door_open.png", px, py, T)) {
+                    if (Images.draw(g, red ? "door_closed.png" : "door_open.png", px, py, T)) {
+                        // 그림만으로는 잠김이 잘 안 보여서 문 아래에 색 띠 (빨강 잠김, 초록 열림)
+                        g.setColor(red ? UiStyle.DANGER : UiStyle.ACCENT);
+                        g.fillRect(px + 3, py + T - 3, T - 6, 3);
+                    } else {
                         g.setColor(red ? UiStyle.DANGER : UiStyle.ACCENT);
                         g.fillRect(px + 2, py + 4, T - 4, T - 8);
                     }
