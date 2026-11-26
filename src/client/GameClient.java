@@ -18,6 +18,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -51,7 +52,10 @@ public class GameClient {
     public static final String CARD_BRIEFING = "BRIEFING";
     public static final String CARD_HALL = "HALL";
     public static final String CARD_LOBBY = "LOBBY";      // 12주차: 로비 금고 (해체반 문제 / 전문가 매뉴얼)
+    public static final String CARD_WAREHOUSE = "WAREHOUSE";   // 13주차: 창고 모스
+    public static final String CARD_OFFICE = "OFFICE";         // 13주차: 사무실 회로
     public static final String CARD_RESULT = "RESULT";    // 12주차: 성공·실패
+    public static final String CARD_LOST = "LOST";        // 13주차: 연결 끊김 (다시 연결 / 접속 화면으로)
 
     private Socket socket;
     private PrintWriter out;
@@ -61,9 +65,23 @@ public class GameClient {
     // 접속 화면
     private JFrame loginFrame;
     private JTextField hostField;
+    private JTextField portField;
     private JTextField nickField;
-    private JRadioButton defuserBtn;
     private JButton connectBtn;
+    private JLabel connectState;
+    private JButton loginBtn;
+    private JLabel roleState;
+    private Role chosenRole = Role.DEFUSER;
+    private JPanel defuserCard, expertCard;
+    private JButton defuserPick, expertPick;
+    /** 마지막으로 연결한 서버 (연결 끊김 화면, 다시 연결에 쓴다) */
+    private String serverHost = Constants.DEFAULT_HOST;
+    private int serverPort = Constants.PORT;
+    /** "다시 연결"로 /login 을 보낸 뒤 /joined 를 기다리는 중 */
+    private boolean reconnecting;
+    private JLabel lostServer, lostState;
+    private JButton lostRetry;
+    private static final Color CELL = new Color(0x22364C);
 
     // 메인 창
     private JFrame mainFrame;
@@ -74,6 +92,10 @@ public class GameClient {
     private CardLayout cards;
     private HallPanel hallPanel;
     private LobbyGame lobbyGame;
+    private WarehouseGame warehouseGame;
+    private OfficeGame officeGame;
+    /** 해체반이 지금 풀고 있는 방 (/puzzle 로 정하고, 방에서 나오면 null) */
+    private Room puzzleRoom;
     private ExpertPanel expertPanel;   // 전문가만: 탭 "매뉴얼 | 관제 | 폭탄"
     private ResultPanel resultPanel;
     // 결과 화면에 쓸 값 (서버가 보낸 것만 기록)
@@ -90,88 +112,184 @@ public class GameClient {
         SwingUtilities.invokeLater(() -> new GameClient().showLogin());
     }
 
-    // ================= 접속 화면 =================
+    // ================= 00 접속과 역할 선택 =================
 
     private void showLogin() {
         loginFrame = new JFrame("COOP DEFUSE - 접속");
         loginFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-        JPanel p = new JPanel();
-        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBackground(UiStyle.BG);
-        p.setBorder(BorderFactory.createEmptyBorder(32, 48, 32, 48));
+        JPanel root = new JPanel(null);
+        root.setBackground(UiStyle.BG);
+        root.setPreferredSize(new Dimension(1032, 580));
+        root.add(at(buildConnectSide(), 24, 24, 480, 532));
+        root.add(at(buildRoleSide(), 528, 24, 480, 532));
 
-        JLabel title = label("COOP DEFUSE", UiStyle.sans(Font.BOLD, 32), UiStyle.ACCENT);
-        JLabel sub = label("2인 협동 폭탄 해체", UiStyle.sans(Font.PLAIN, 16), UiStyle.SUBTEXT);
-
-        hostField = field(Constants.DEFAULT_HOST);
-        nickField = field("");
-
-        defuserBtn = radio("해체반 DEFUSER");
-        JRadioButton expertBtn = radio("전문가 EXPERT");
-        ButtonGroup g = new ButtonGroup();
-        g.add(defuserBtn);
-        g.add(expertBtn);
-        defuserBtn.setSelected(true);
-        JPanel roles = new JPanel(new GridLayout(1, 2, 8, 0));
-        roles.setOpaque(false);
-        roles.add(defuserBtn);
-        roles.add(expertBtn);
-
-        connectBtn = new JButton("접속");
-        connectBtn.setFont(UiStyle.sans(Font.BOLD, 16));
-        connectBtn.setBackground(UiStyle.ACCENT);
-        connectBtn.setForeground(UiStyle.BG);
-        connectBtn.setFocusPainted(false);
-        connectBtn.addActionListener(e -> tryLogin());
-        nickField.addActionListener(e -> tryLogin());
-
-        p.add(title);
-        p.add(sub);
-        p.add(gap(24));
-        p.add(label("서버 주소", UiStyle.sans(Font.PLAIN, 14), UiStyle.TEXT));
-        p.add(hostField);
-        p.add(gap(12));
-        p.add(label("닉네임 (공백 없이)", UiStyle.sans(Font.PLAIN, 14), UiStyle.TEXT));
-        p.add(nickField);
-        p.add(gap(12));
-        p.add(label("역할", UiStyle.sans(Font.PLAIN, 14), UiStyle.TEXT));
-        p.add(roles);
-        p.add(gap(24));
-        p.add(connectBtn);
-        for (Component c : p.getComponents()) ((javax.swing.JComponent) c).setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        loginFrame.setContentPane(p);
+        loginFrame.setContentPane(root);
         loginFrame.pack();
         loginFrame.setResizable(false);
         loginFrame.setLocationRelativeTo(null);
         loginFrame.setVisible(true);
+        nickField.requestFocusInWindow();
     }
 
+    /** 왼쪽: 큰 제목, 폭탄 그림, 작전 서버에 연결 */
+    private JPanel buildConnectSide() {
+        JPanel p = panel(UiStyle.PANEL);
+        p.add(at(label("COOP", UiStyle.sans(Font.BOLD, 50), UiStyle.TEXT), 32, 28, 240, 60));
+        p.add(at(label("DEFUSE", UiStyle.sans(Font.BOLD, 50), UiStyle.ACCENT), 32, 82, 240, 60));
+        p.add(at(label("하나의 폭탄, 두 개의 시선.", UiStyle.sans(Font.BOLD, 18), UiStyle.TEXT), 32, 152, 260, 26));
+        p.add(at(label("말하지 않으면, 해체할 수 없다.", UiStyle.sans(Font.PLAIN, 14), UiStyle.SUBTEXT), 32, 180, 260, 20));
+        p.add(at(new Pic("keyart.png"), 250, 30, 210, 160));
+
+        JPanel box = panel(CELL);
+        box.add(at(label("작전 서버에 연결", UiStyle.sans(Font.BOLD, 17), UiStyle.TEXT), 18, 14, 300, 24));
+        box.add(at(label("서버 주소", UiStyle.sans(Font.PLAIN, 12), UiStyle.SUBTEXT), 18, 48, 200, 16));
+        box.add(at(label("포트", UiStyle.sans(Font.PLAIN, 12), UiStyle.SUBTEXT), 300, 48, 100, 16));
+        hostField = field(Constants.DEFAULT_HOST);
+        portField = field(String.valueOf(Constants.PORT));
+        box.add(at(hostField, 18, 66, 270, 36));
+        box.add(at(portField, 300, 66, 98, 36));
+        box.add(at(label("호출명 (공백 없이)", UiStyle.sans(Font.PLAIN, 12), UiStyle.SUBTEXT), 18, 112, 200, 16));
+        nickField = field("");
+        nickField.addActionListener(e -> tryLogin());
+        box.add(at(nickField, 18, 130, 380, 36));
+        connectBtn = new FlatButton("서버 연결 →");
+        connectBtn.setFont(UiStyle.sans(Font.BOLD, 16));
+        connectBtn.addActionListener(e -> connect());
+        box.add(at(connectBtn, 18, 182, 380, 44));
+        connectState = label(" ", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT);
+        box.add(at(connectState, 18, 232, 380, 20));
+        p.add(at(box, 32, 222, 416, 262));
+        setConnectButton(false);
+
+        p.add(at(label("2 PLAYERS   /   TCP CONNECTION   /   TEAM TIMEOUT", UiStyle.mono(Font.PLAIN, 11), UiStyle.SUBTEXT),
+                32, 498, 416, 18));
+        return p;
+    }
+
+    /** 오른쪽: 역할 카드 두 장과 선택 완료 */
+    private JPanel buildRoleSide() {
+        JPanel p = panel(UiStyle.PANEL);
+        JPanel head = panel(new Color(0x1C3046));
+        head.setBorder(null);
+        head.add(at(label("CLIENT", UiStyle.mono(Font.BOLD, 11), UiStyle.ACCENT), 20, 10, 200, 14));
+        head.add(at(label("역할을 선택하세요", UiStyle.sans(Font.BOLD, 17), UiStyle.TEXT), 20, 26, 300, 24));
+        p.add(at(head, 1, 1, 478, 60));
+
+        p.add(at(label("같은 목표, 다른 정보", UiStyle.sans(Font.BOLD, 22), UiStyle.TEXT), 20, 78, 400, 30));
+        p.add(at(label("각 역할은 한 명만 선택할 수 있습니다.", UiStyle.sans(Font.PLAIN, 14), UiStyle.SUBTEXT), 20, 108, 400, 20));
+
+        p.add(at(roleCard(Role.DEFUSER), 20, 142, 212, 296));
+        p.add(at(roleCard(Role.EXPERT), 248, 142, 212, 296));
+
+        roleState = label(" ", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT);
+        p.add(at(roleState, 20, 446, 440, 20));
+        loginBtn = new FlatButton("선택 완료 →");
+        loginBtn.setFont(UiStyle.sans(Font.BOLD, 16));
+        loginBtn.setBackground(UiStyle.ACCENT);
+        loginBtn.setForeground(UiStyle.BG);
+        loginBtn.addActionListener(e -> tryLogin());
+        p.add(at(loginBtn, 20, 472, 440, 44));
+        selectRole(Role.DEFUSER);
+        return p;
+    }
+
+    private JPanel roleCard(Role r) {
+        boolean d = r == Role.DEFUSER;
+        JPanel c = panel(CELL);
+        c.add(at(new Pic(d ? "defuser_down.png" : "cctv.png"), 56, 12, 100, 100));
+        c.add(at(label(d ? "01 / DEFUSER" : "02 / EXPERT", UiStyle.mono(Font.BOLD, 11), d ? UiStyle.ACCENT : UiStyle.INFO), 16, 122, 180, 14));
+        c.add(at(label(d ? "해체반" : "전문가", UiStyle.sans(Font.BOLD, 22), UiStyle.TEXT), 16, 140, 180, 30));
+        c.add(at(multiline(d ? "복도를 탐색하고 경비를 피하며 세 방의 미션과 전선 수집을 담당합니다."
+                             : "서버실에서 전체 맵을 감시하고 매뉴얼 해독과 CCTV 제어를 담당합니다.", 13), 16, 174, 182, 64));
+        JButton b = new FlatButton("");
+        b.setFont(UiStyle.sans(Font.BOLD, 14));
+        b.addActionListener(e -> selectRole(r));
+        c.add(at(b, 16, 244, 180, 38));
+        if (d) { defuserCard = c; defuserPick = b; } else { expertCard = c; expertPick = b; }
+        return c;
+    }
+
+    /** 역할 카드 고르기 (서버에 보내는 건 "선택 완료"를 눌렀을 때) */
+    private void selectRole(Role r) {
+        chosenRole = r;
+        styleCard(defuserCard, defuserPick, r == Role.DEFUSER, "해체반");
+        styleCard(expertCard, expertPick, r == Role.EXPERT, "전문가");
+    }
+
+    private static void styleCard(JPanel card, JButton b, boolean on, String name) {
+        card.setBackground(on ? new Color(0x263A2E) : CELL);
+        card.setBorder(BorderFactory.createLineBorder(on ? UiStyle.ACCENT : UiStyle.LINE));
+        b.setText(on ? name + " 선택됨 ✓" : name + " 선택");
+        b.setBackground(on ? UiStyle.ACCENT : UiStyle.LINE);
+        b.setForeground(on ? UiStyle.BG : UiStyle.TEXT);
+    }
+
+    private void setConnectButton(boolean connected) {
+        connectBtn.setEnabled(!connected);
+        connectBtn.setText(connected ? "서버 연결됨 ✓" : "서버 연결 →");
+        connectBtn.setBackground(connected ? UiStyle.LINE : UiStyle.ACCENT);
+        connectBtn.setForeground(connected ? UiStyle.ACCENT : UiStyle.BG);
+        hostField.setEditable(!connected);
+        portField.setEditable(!connected);
+    }
+
+    /** "서버 연결": 소켓을 열고 수신 스레드를 시작한다. 이미 연결돼 있으면 true. */
+    private boolean connect() {
+        if (socket != null) return true;
+        String host = hostField.getText().trim();
+        int port;
+        try {
+            port = Integer.parseInt(portField.getText().trim());
+        } catch (NumberFormatException e) {
+            connectState.setText("포트는 숫자로 입력하세요.");
+            connectState.setForeground(UiStyle.DANGER);
+            return false;
+        }
+        if (!openSocket(host, port)) {
+            connectState.setText("서버에 연결할 수 없습니다 (" + host + " : " + port + ")");
+            connectState.setForeground(UiStyle.DANGER);
+            return false;
+        }
+        connectState.setText("연결됨 · " + host + " : " + port + "  이제 역할을 고르세요.");
+        connectState.setForeground(UiStyle.ACCENT);
+        setConnectButton(true);
+        return true;
+    }
+
+    /** 소켓을 열고 ListenNetwork 를 시작한다. 실패하면 false. (접속 화면과 "다시 연결"이 같이 쓴다) */
+    private boolean openSocket(String host, int port) {
+        try {
+            Socket s = new Socket(host, port);
+            out = new PrintWriter(new OutputStreamWriter(s.getOutputStream(), Constants.CHARSET), true);
+            BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), Constants.CHARSET));
+            socket = s;
+            serverHost = host;
+            serverPort = port;
+            new ListenNetwork(in, this).start();
+            return true;
+        } catch (IOException e) {
+            socket = null;
+            out = null;
+            return false;
+        }
+    }
+
+    /** "선택 완료": 연결이 안 돼 있으면 먼저 연결하고 /login 닉네임 역할 */
     private void tryLogin() {
         String nick = nickField.getText().trim();
         if (nick.isEmpty() || nick.contains(" ")) {
-            JOptionPane.showMessageDialog(loginFrame, "닉네임을 공백 없이 입력하세요.");
+            roleState.setText("호출명을 공백 없이 입력하세요.");
+            roleState.setForeground(UiStyle.DANGER);
+            nickField.requestFocusInWindow();
             return;
         }
-        Role r = defuserBtn.isSelected() ? Role.DEFUSER : Role.EXPERT;
-
-        if (socket == null) {
-            try {
-                socket = new Socket(hostField.getText().trim(), Constants.PORT);
-                out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), Constants.CHARSET), true);
-                BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), Constants.CHARSET));
-                new ListenNetwork(in, this).start();
-                hostField.setEditable(false);
-            } catch (IOException e) {
-                socket = null;
-                JOptionPane.showMessageDialog(loginFrame, "서버에 연결할 수 없습니다: " + e.getMessage());
-                return;
-            }
-        }
+        if (!connect()) return;
         nickname = nick;
-        connectBtn.setEnabled(false);
-        send(Protocol.make(Protocol.LOGIN, nick, r));
+        loginBtn.setEnabled(false);
+        roleState.setText((chosenRole == Role.DEFUSER ? "해체반" : "전문가") + "으로 접속하는 중...");
+        roleState.setForeground(UiStyle.SUBTEXT);
+        send(Protocol.make(Protocol.LOGIN, nick, chosenRole));
     }
 
     // ================= 보내기 =================
@@ -189,16 +307,28 @@ public class GameClient {
             loginFrame.dispose();
             loginFrame = null;
         }
+        if (mainFrame != null) {   // "다시 연결": 창을 새로 만든다 (지난 판 화면은 버린다)
+            mainFrame.dispose();
+            mainFrame = null;
+            started = false;
+        }
+        reconnecting = false;
         buildMain();
         chatPanel.appendSystem(nickname + " 님, " + (r == Role.DEFUSER ? "해체반으로" : "전문가로") + " 접속했습니다.");
     }
 
     void onError(String reason) {
-        if (mainFrame == null) {
+        if (mainFrame == null && loginFrame != null) {
             // 접속 화면: 다른 역할로 다시 시도할 수 있게 한다.
-            connectBtn.setEnabled(true);
-            JOptionPane.showMessageDialog(loginFrame, reason, "접속 거절", JOptionPane.WARNING_MESSAGE);
-        } else {
+            loginBtn.setEnabled(true);
+            roleState.setText("접속 거절: " + reason);
+            roleState.setForeground(UiStyle.DANGER);
+        } else if (reconnecting) {
+            // 다시 연결했는데 로그인이 거절됨 (그 역할을 다른 사람이 잡았다 등)
+            reconnecting = false;
+            lostRetry.setEnabled(true);
+            lostState.setText("다시 연결 거절: " + reason);
+        } else if (chatPanel != null) {
             chatPanel.appendSystem(reason);
         }
     }
@@ -214,6 +344,7 @@ public class GameClient {
         topBar.setTitleText("COOP DEFUSE");
         // 지난 판이 방 안에서 끝났으면 복도 화면에 방이 남아 있다 (/exit 를 못 받음). 새 판은 복도에서.
         hallPanel.setRoom(null);
+        puzzleRoom = null;
         hallPanel.setLocked(true);   // 카드키도 처음으로 (서버 FieldState.reset 과 같이)
         showCard(CARD_HALL);
         if (expertPanel != null) expertPanel.newGame();
@@ -234,6 +365,9 @@ public class GameClient {
     void onResult(String result, String reason) {
         boolean win = Protocol.WIN.equals(result);
         started = false;
+        puzzleRoom = null;
+        warehouseGame.stop();
+        officeGame.stop();
         StringBuilder names = new StringBuilder();
         for (WireColor c : cutOk) names.append(names.length() == 0 ? "" : " · ").append(LobbyGame.wireName(c));
         resultPanel.show(win, reason, timeLeft, mistakes, cutOk.size(), names.toString());
@@ -256,33 +390,71 @@ public class GameClient {
         resultPanel.disableButtons();
         topBar.setPlace("대기실");
         topBar.setTitleText("COOP DEFUSE");
-        readyBtn.setEnabled(!retry);
-        readyLabel.setText(retry ? "상대가 준비하기를 기다리는 중..." : " ");
+        setWaiting(retry);
         if (retry) send(Protocol.make(Protocol.READY));
         showCard(CARD_BRIEFING);
+    }
+
+    /**
+     * 브리핑의 준비 버튼 모양. 누르기 전에는 "준비 완료"(눌러야 하는 버튼), 누른 뒤에는 "준비됨 ✓"(회색).
+     * 예전에는 누른 쪽도 글자와 색이 그대로라, 한 명만 "다시 도전하기"를 눌러도 두 화면이 똑같이 "준비 완료"로 보였다.
+     */
+    private void setWaiting(boolean waiting) {
+        readyBtn.setEnabled(!waiting);
+        readyBtn.setText(waiting ? "준비됨 ✓" : "브리핑 확인 · 준비 완료 →");
+        readyBtn.setBackground(waiting ? UiStyle.LINE : UiStyle.ACCENT);
+        readyBtn.setForeground(waiting ? UiStyle.ACCENT : UiStyle.BG);
+        readyLabel.setText(waiting ? "상대가 준비하기를 기다리는 중..." : "두 명 모두 준비하면 작전을 시작합니다.");
     }
 
     /** /puzzle 방 값... : 해체반에게 온 미니게임 문제. 그 방 화면으로 바꾼다. */
     void onPuzzle(String[] a) {
         Room r = Room.valueOf(a[0]);
-        if (r == Room.LOBBY) {
-            String[] symbols = java.util.Arrays.copyOfRange(a, 2, a.length);
-            lobbyGame.showPuzzle(WireColor.valueOf(a[1]), symbols);
-            topBar.setTitleText("로비 · 금고 기호 변환");
-            showCard(CARD_LOBBY);
+        WireColor wire = WireColor.valueOf(a[1]);
+        boolean fresh = puzzleRoom != r;   // 방에 막 들어왔다 (사무실은 누를 때마다 다시 온다)
+        puzzleRoom = r;
+        String[] v = java.util.Arrays.copyOfRange(a, 2, a.length);
+        switch (r) {
+            case LOBBY:
+                lobbyGame.showPuzzle(wire, v);
+                topBar.setTitleText("로비 · 금고 기호 변환");
+                showCard(CARD_LOBBY);
+                break;
+            case WAREHOUSE:
+                if (fresh) warehouseGame.showPuzzle(wire, v);
+                topBar.setTitleText("창고 · 모스 신호 해독");
+                showCard(CARD_WAREHOUSE);
+                break;
+            case OFFICE:
+                officeGame.showPuzzle(wire, v[0], Integer.parseInt(v[1]), Integer.parseInt(v[2]), Integer.parseInt(v[3]), fresh);
+                topBar.setTitleText("사무실 · 회로 스위치");
+                showCard(CARD_OFFICE);
+                break;
+            default:
         }
-        // 13주차: WAREHOUSE, OFFICE
     }
 
-    /** /manual 방 값... : 전문가에게 온 매뉴얼. ExpertPanel 의 매뉴얼 탭에 넣고 그 탭을 연다. */
+    /** /manual 방 값... : 전문가에게 온 매뉴얼. ExpertPanel 의 매뉴얼 탭을 그 방 매뉴얼로 바꾸고 그 탭을 연다. */
     void onManual(String[] a) {
         Room r = Room.valueOf(a[0]);
-        if (r == Room.LOBBY) {
-            lobbyGame.showManual(LobbyGame.parseTable(a, 1));
-            manualRoom = "로비";
-            expertPanel.setManual(lobbyGame);
+        switch (r) {
+            case LOBBY:
+                lobbyGame.showManual(LobbyGame.parseTable(a, 1));
+                manualRoom = "로비";
+                expertPanel.setManual(lobbyGame);
+                break;
+            case WAREHOUSE:
+                warehouseGame.showManual(WarehouseGame.parseTable(a, 1));
+                manualRoom = "창고";
+                expertPanel.setManual(warehouseGame);
+                break;
+            case OFFICE:
+                officeGame.showManual(OfficeGame.parseTable(a, 1));
+                manualRoom = "사무실";
+                expertPanel.setManual(officeGame);
+                break;
+            default:
         }
-        // 13주차: WAREHOUSE, OFFICE
     }
 
     private String manualRoom = "";
@@ -303,6 +475,8 @@ public class GameClient {
         statusBar.setRoomCleared(r, true);
         statusBar.setWires(wires.size());
         if (r == Room.LOBBY) lobbyGame.setCleared(c);
+        else if (r == Room.WAREHOUSE) warehouseGame.setCleared(c);
+        else if (r == Room.OFFICE) officeGame.setCleared(c);
         if (expertPanel != null) expertPanel.setCollected(wires);
         if (first) {
             chatPanel.appendSystem(StatusBar.roomName(r) + " 클리어! " + LobbyGame.wireName(c) + " 전선을 얻었습니다 ("
@@ -310,12 +484,14 @@ public class GameClient {
         }
     }
 
-    /** /mistake 실수수 */
+    /** /mistake 실수 수 */
     void onMistake(int n) {
         mistakes = n;
         statusBar.setMistakes(n);
         if (expertPanel != null) expertPanel.setMistakes(n);
-        lobbyGame.setWrong(n);
+        if (puzzleRoom == Room.LOBBY) lobbyGame.setWrong(n);
+        else if (puzzleRoom == Room.WAREHOUSE) warehouseGame.setWrong(n);
+        else if (puzzleRoom == Room.OFFICE) officeGame.setWrong(n);
         chatPanel.appendSystem("틀렸습니다. 실수 " + n + "/" + Constants.MAX_MISTAKES);
     }
 
@@ -331,6 +507,9 @@ public class GameClient {
 
     /** 해체반이 방에서 나왔거나 들켰을 때: 가운데를 복도로 되돌린다. */
     void onRoomExit() {
+        puzzleRoom = null;
+        warehouseGame.stop();   // 깜빡임, 남은 시간 표시 멈춤
+        officeGame.stop();
         if (!started) return;
         if (expertPanel != null) {
             expertPanel.setManual(null);   // 관제 탭으로
@@ -341,17 +520,92 @@ public class GameClient {
         hallPanel.requestFocusInWindow();
     }
 
+    /** 연결이 끊겼을 때: 게임 중이면 12 연결 끊김 화면으로, 접속 화면이면 다시 연결할 수 있게 */
     void onDisconnected() {
+        socket = null;
+        out = null;
         if (mainFrame != null) {
+            started = false;
+            reconnecting = false;
+            if (warehouseGame != null) warehouseGame.stop();
+            if (officeGame != null) officeGame.stop();
+            lostServer.setText(serverHost + " : " + serverPort);
+            lostState.setText("응답 없음 · 서버가 켜져 있는지 확인한 뒤 다시 연결하세요.");
+            lostRetry.setEnabled(true);
+            topBar.setPlace("CONNECTION");
+            topBar.setTitleText("서버 연결 확인");
             chatPanel.appendSystem("서버와 연결이 끊어졌습니다.");
-            JOptionPane.showMessageDialog(mainFrame, "서버와 연결이 끊어졌습니다.");
+            showCard(CARD_LOST);
         } else if (loginFrame != null) {
-            socket = null;
-            out = null;
-            hostField.setEditable(true);
-            connectBtn.setEnabled(true);
-            JOptionPane.showMessageDialog(loginFrame, "서버와 연결이 끊어졌습니다.");
+            setConnectButton(false);
+            loginBtn.setEnabled(true);
+            connectState.setText("서버와 연결이 끊어졌습니다. 다시 연결하세요.");
+            connectState.setForeground(UiStyle.DANGER);
         }
+    }
+
+    /** 12 연결 끊김: "다시 연결". 같은 서버, 같은 호출명과 역할로 다시 /login 한다. */
+    private void reconnect() {
+        lostRetry.setEnabled(false);
+        if (socket == null && !openSocket(serverHost, serverPort)) {
+            lostRetry.setEnabled(true);
+            lostState.setText("아직 연결할 수 없습니다. 서버를 켠 뒤 다시 눌러 주세요.");
+            return;
+        }
+        reconnecting = true;
+        lostState.setText("다시 연결하는 중...");
+        send(Protocol.make(Protocol.LOGIN, nickname, role));
+    }
+
+    /** 12 연결 끊김: "접속 화면으로 돌아가기" */
+    private void backToLogin() {
+        if (socket != null) {
+            try {
+                socket.close();   // 수신 스레드가 끝나며 onDisconnected 가 한 번 더 오지만 mainFrame 이 없어 무시된다
+            } catch (IOException ignored) {
+            }
+        }
+        socket = null;
+        out = null;
+        reconnecting = false;
+        started = false;
+        mainFrame.dispose();
+        mainFrame = null;
+        showLogin();
+        nickField.setText(nickname);
+        selectRole(role);
+    }
+
+    /** 12 연결 끊김 화면 */
+    private JPanel buildLost() {
+        JPanel p = panel(UiStyle.PANEL);
+        p.add(at(label("CONNECTION LOST", UiStyle.mono(Font.BOLD, 14), UiStyle.DANGER), 32, 26, 400, 20));
+        p.add(at(label("서버와 연결이 끊겼습니다.", UiStyle.sans(Font.BOLD, 30), UiStyle.TEXT), 32, 52, 700, 42));
+        p.add(at(multiline("입력한 서버 주소와 네트워크 상태를 확인하세요.<br>"
+                + "현재 게임 상태를 확인할 수 없어 조작을 잠시 막았습니다.", 15), 32, 102, 700, 46));
+        JPanel box = panel(CELL);
+        box.add(at(label("SERVER", UiStyle.mono(Font.BOLD, 11), UiStyle.SUBTEXT), 18, 12, 200, 14));
+        lostServer = label(" ", UiStyle.mono(Font.BOLD, 24), UiStyle.TEXT);
+        box.add(at(lostServer, 18, 30, 700, 34));
+        lostState = label(" ", UiStyle.sans(Font.PLAIN, 13), UiStyle.DANGER);
+        box.add(at(lostState, 18, 66, 700, 20));
+        p.add(at(box, 32, 162, 776, 98));
+
+        lostRetry = new FlatButton("다시 연결");
+        lostRetry.setFont(UiStyle.sans(Font.BOLD, 16));
+        lostRetry.setBackground(UiStyle.ACCENT);
+        lostRetry.setForeground(UiStyle.BG);
+        lostRetry.addActionListener(e -> reconnect());
+        p.add(at(lostRetry, 32, 280, 776, 44));
+        JButton back = new FlatButton("접속 화면으로 돌아가기");
+        back.setFont(UiStyle.sans(Font.BOLD, 16));
+        back.setBackground(UiStyle.LINE);
+        back.setForeground(UiStyle.TEXT);
+        back.addActionListener(e -> backToLogin());
+        p.add(at(back, 32, 334, 776, 44));
+        p.add(at(label("다시 연결하면 대기실에서 새로 시작합니다. 상대도 다시 준비를 눌러야 합니다.",
+                UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 32, 390, 776, 20));
+        return p;
     }
 
     // ================= 메인 창 =================
@@ -378,6 +632,10 @@ public class GameClient {
         hallPanel = new HallPanel(role);
         lobbyGame = new LobbyGame(role);
         lobbyGame.setSender(this::send);
+        warehouseGame = new WarehouseGame(role);
+        warehouseGame.setSender(this::send);
+        officeGame = new OfficeGame(role);
+        officeGame.setSender(this::send);
         if (expert) {
             expertPanel = new ExpertPanel(hallPanel);
             expertPanel.setOnTabChange(this::updateExpertTitle);
@@ -386,9 +644,12 @@ public class GameClient {
         } else {
             center.add(hallPanel, CARD_HALL);
             center.add(lobbyGame, CARD_LOBBY);
+            center.add(warehouseGame, CARD_WAREHOUSE);
+            center.add(officeGame, CARD_OFFICE);
         }
         resultPanel = new ResultPanel(() -> backToBriefing(false), () -> backToBriefing(true));
         center.add(resultPanel, CARD_RESULT);
+        center.add(buildLost(), CARD_LOST);
         cards.show(center, CARD_BRIEFING);
 
         JPanel south = new JPanel();
@@ -417,49 +678,45 @@ public class GameClient {
         mainFrame.setVisible(true);
     }
 
-    /** 01 브리핑: 역할 설명과 준비 완료 버튼 */
+    /** 01 브리핑: 할 일 3개, 폭탄 그림, 주의 문구, 준비 완료 버튼 */
     private JPanel buildBriefing() {
-        JPanel p = new JPanel(new GridBagLayout());
-        p.setBackground(UiStyle.PANEL);
-        p.setBorder(BorderFactory.createLineBorder(UiStyle.LINE));
-
-        JPanel box = new JPanel();
-        box.setOpaque(false);
-        box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
-
         boolean defuser = role == Role.DEFUSER;
-        box.add(label("BRIEFING", UiStyle.mono(Font.BOLD, 14), defuser ? UiStyle.ACCENT : UiStyle.INFO));
-        box.add(gap(8));
-        box.add(label(defuser ? "당신은 해체반입니다" : "당신은 전문가입니다", UiStyle.sans(Font.BOLD, 24), UiStyle.TEXT));
-        box.add(gap(16));
-        String[] lines = defuser
-                ? new String[]{"경비를 피해 방 3곳의 미션을 풀고 전선 색 3개를 모으세요.",
-                               "보이는 범위가 좁으니 전문가의 안내를 받으세요."}
-                : new String[]{"서버실에서 전체 맵과 CCTV를 보고 해체반을 안내하세요.",
-                               "매뉴얼을 읽어 주고, 마지막에 폭탄 전선을 자릅니다."};
-        for (String s : lines) box.add(label(s, UiStyle.sans(Font.PLAIN, 16), UiStyle.SUBTEXT));
-        box.add(gap(24));
+        JPanel p = panel(UiStyle.PANEL);
+        p.add(at(label(defuser ? "DEFUSER  /  작전 브리핑" : "EXPERT  /  작전 브리핑", UiStyle.mono(Font.BOLD, 12),
+                defuser ? UiStyle.ACCENT : UiStyle.INFO), 28, 16, 400, 16));
+        p.add(at(label(Constants.TIME_LIMIT_SEC / 60 + "분 안에, 함께 해체하라.", UiStyle.sans(Font.BOLD, 26), UiStyle.TEXT), 28, 36, 520, 36));
 
-        readyBtn = new JButton("준비 완료");
-        readyBtn.setFont(UiStyle.sans(Font.BOLD, 18));
-        readyBtn.setBackground(UiStyle.ACCENT);
-        readyBtn.setForeground(UiStyle.BG);
-        readyBtn.setFocusPainted(false);
-        readyLabel = label(" ", UiStyle.sans(Font.PLAIN, 14), UiStyle.SUBTEXT);
+        String[][] tasks = {
+                {"카드키 확보", "보안실에서 잠긴 세 방의 출입 권한을 얻으세요."},
+                {"전선 " + Constants.WIRES_TO_COLLECT + "가닥 수집", "로비·창고·사무실의 미션을 전문가와 해결하세요."},
+                {"전문가가 최종 해체", "수집한 세 가지 색만 자르세요. 순서는 무관합니다."}};
+        for (int i = 0; i < tasks.length; i++) {
+            int y = 86 + i * 62;
+            p.add(at(label(String.format("%02d", i + 1), UiStyle.mono(Font.BOLD, 16), UiStyle.ACCENT), 28, y + 2, 40, 22));
+            p.add(at(label(tasks[i][0], UiStyle.sans(Font.BOLD, 18), UiStyle.TEXT), 72, y, 420, 26));
+            p.add(at(label(tasks[i][1], UiStyle.sans(Font.PLAIN, 14), UiStyle.SUBTEXT), 72, y + 28, 440, 20));
+        }
+        p.add(at(new Pic("keyart.png"), 530, 64, 280, 202));
+
+        JPanel warn = panel(new Color(0x3A2C26));
+        warn.setBorder(null);
+        warn.add(at(label("주의  /  제한 시간 종료 또는 실수 " + Constants.MAX_MISTAKES + "회 = 작전 실패",
+                UiStyle.sans(Font.BOLD, 15), new Color(0xFFB07A)), 16, 8, 740, 22));
+        warn.add(at(label(defuser ? "들키면 카드키·미션·전선이 처음으로 돌아가며, 시간은 계속 흐릅니다."
+                        : "해체반은 문제를, 전문가는 해설을 봅니다. 화면에 보이는 것을 말로 주고받으세요.",
+                UiStyle.sans(Font.PLAIN, 13), UiStyle.TEXT), 16, 30, 740, 20));
+        p.add(at(warn, 28, 290, 784, 58));
+
+        readyBtn = new FlatButton("");
+        readyBtn.setFont(UiStyle.sans(Font.BOLD, 16));
         readyBtn.addActionListener(e -> {
             send(Protocol.make(Protocol.READY));
-            readyBtn.setEnabled(false);
-            readyLabel.setText("상대가 준비하기를 기다리는 중...");
+            setWaiting(true);
         });
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        row.setOpaque(false);
-        row.add(readyBtn);
-        box.add(row);
-        box.add(gap(8));
-        box.add(readyLabel);
-        for (Component c : box.getComponents()) ((javax.swing.JComponent) c).setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        p.add(box);
+        p.add(at(readyBtn, 28, 360, 440, 46));
+        readyLabel = label(" ", UiStyle.sans(Font.PLAIN, 14), UiStyle.SUBTEXT);
+        p.add(at(readyLabel, 484, 360, 330, 46));
+        setWaiting(false);
         return p;
     }
 
@@ -476,6 +733,45 @@ public class GameClient {
     public HallPanel getHallPanel() { return hallPanel; }
 
     // ================= 작은 도우미 =================
+
+    /** 그림 하나를 비율을 지켜 칸 안 가운데에 그린다. 파일이 없으면 아무것도 안 그린다. */
+    static class Pic extends javax.swing.JComponent {
+        private final String file;
+
+        Pic(String file) {
+            this.file = file;
+        }
+
+        @Override
+        protected void paintComponent(java.awt.Graphics g0) {
+            java.awt.image.BufferedImage img = Images.get(file);
+            if (img == null) return;
+            java.awt.Graphics2D g = (java.awt.Graphics2D) g0.create();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            double k = Math.min(getWidth() / (double) img.getWidth(), getHeight() / (double) img.getHeight());
+            int w = (int) (img.getWidth() * k), h = (int) (img.getHeight() * k);
+            g.drawImage(img, (getWidth() - w) / 2, (getHeight() - h) / 2, w, h, null);
+            g.dispose();
+        }
+    }
+
+    private static JPanel panel(Color bg) {
+        JPanel p = new JPanel(null);
+        p.setBackground(bg);
+        p.setBorder(BorderFactory.createLineBorder(UiStyle.LINE));
+        return p;
+    }
+
+    private static <T extends javax.swing.JComponent> T at(T c, int x, int y, int w, int h) {
+        c.setBounds(x, y, w, h);
+        return c;
+    }
+
+    private static JLabel multiline(String html, int size) {
+        JLabel l = label("<html>" + html + "</html>", UiStyle.sans(Font.PLAIN, size), UiStyle.SUBTEXT);
+        l.setVerticalAlignment(JLabel.TOP);
+        return l;
+    }
 
     private static JLabel label(String text, Font f, java.awt.Color c) {
         JLabel l = new JLabel(text);

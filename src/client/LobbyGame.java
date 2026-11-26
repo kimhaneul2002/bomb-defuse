@@ -369,39 +369,37 @@ public class LobbyGame extends JPanel {
         }
     }
 
-    private static JPanel box() {
+    static JPanel box() {
         JPanel p = new JPanel(null);
         p.setBackground(UiStyle.PANEL);
         p.setBorder(BorderFactory.createLineBorder(UiStyle.LINE));
         return p;
     }
 
-    private static <T extends JComponent> T at(T c, int x, int y, int w, int h) {
+    static <T extends JComponent> T at(T c, int x, int y, int w, int h) {
         c.setBounds(x, y, w, h);
         return c;
     }
 
-    private static JLabel label(String text, Font f, Color c) {
+    static JLabel label(String text, Font f, Color c) {
         JLabel l = new JLabel(text);
         l.setFont(f);
         l.setForeground(c);
         return l;
     }
 
-    private static JLabel multiline(String text) {
+    static JLabel multiline(String text) {
         JLabel l = label("<html>" + text + "</html>", UiStyle.sans(Font.PLAIN, 15), UiStyle.SUBTEXT);
         l.setVerticalAlignment(JLabel.TOP);
         return l;
     }
 
-    private static JButton button(String text, Color bg, Color fg) {
-        JButton b = new JButton(text);
+    /** 배경을 직접 칠하는 버튼 (하늘 FlatButton). 맥 기본 버튼은 배경색을 무시해서 글자가 안 보인다. */
+    static JButton button(String text, Color bg, Color fg) {
+        JButton b = new FlatButton(text);
         b.setFont(UiStyle.sans(Font.BOLD, 16));
         b.setBackground(bg);
         b.setForeground(fg);
-        b.setFocusPainted(false);
-        b.setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 16));
-        b.setHorizontalAlignment(JButton.LEFT);
         return b;
     }
 

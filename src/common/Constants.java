@@ -18,6 +18,10 @@ public final class Constants {
     public static final int WIRES_TO_COLLECT = 3;   // 모아야 하는 전선 수
     public static final int WIRES_ON_BOMB = 6;      // 폭탄에 달린 전선 수
 
+    // ---- 미니게임 (13주차, 동건) ----
+    public static final int OFFICE_TIME_SEC = 120;  // 사무실 회로 제한 시간 (방에 있을 때만 줄어든다)
+    public static final int OFFICE_MAX_PRESS = 6;   // 사무실 회로 스위치를 누를 수 있는 횟수
+
     // ---- 맵 (칸 단위, 왼쪽 위가 (0,0)) ----
     public static final int MAP_W = 22;            // 피그마 기준 22칸 (24px 타일 x 22 = 528px)
     public static final int MAP_H = 16;

@@ -12,20 +12,23 @@ import common.Protocol;
  *  동건 11주차: 1초마다 타이머를 줄이고 /timer 를 보낸다. 0이 되면 BombLogic.timeUp().
  *  하늘 12주차: 경비를 이동시키고 /guard 를 보낸다. 들킴 판정.  (아래 "하늘" 자리)
  *  하늘 13주차: CCTV 끄기 시간과 쿨타임을 갱신한다.
+ *  동건 13주차: 1초마다 사무실 회로 제한 시간을 줄인다 (MissionLogic.tickSecond).
  */
 public class TickThread extends Thread {
     private final GameServer server;
     private final GameState state;
     private final FieldLogic field;
     private final BombLogic bomb;
+    private final MissionLogic mission;
     private volatile boolean running = true;
 
-    public TickThread(GameServer server, GameState state, FieldLogic field, BombLogic bomb) {
+    public TickThread(GameServer server, GameState state, FieldLogic field, BombLogic bomb, MissionLogic mission) {
         super("TickThread");
         this.server = server;
         this.state = state;
         this.field = field;
         this.bomb = bomb;
+        this.mission = mission;
         setDaemon(true);
     }
 
@@ -62,6 +65,7 @@ public class TickThread extends Thread {
                     bomb.timeUp();
                     break;
                 }
+                mission.tickSecond();   // 사무실 회로 제한 시간
             }
         }
     }

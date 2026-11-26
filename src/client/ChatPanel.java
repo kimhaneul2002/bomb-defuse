@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 public class ChatPanel extends JPanel {
     private final JTextArea log = new JTextArea();
     private final JTextField input = new JTextField();
-    private final JButton send = new JButton("전송");
+    private final JButton send = new FlatButton("전송");
     private final Consumer<String> sender;
     private Runnable afterSend;   // 보낸 뒤 할 일 (해체반은 맵으로 포커스를 돌린다)
 
