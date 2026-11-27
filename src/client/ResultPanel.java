@@ -27,13 +27,13 @@ public class ResultPanel extends JPanel {
 
     private boolean win;
     private final JLabel tag = label("", UiStyle.mono(Font.BOLD, 14), UiStyle.ACCENT);
-    private final JLabel big = label("", UiStyle.sans(Font.BOLD, 48), UiStyle.TEXT);
+    private final JLabel big = label("", UiStyle.sans(Font.BOLD, 56), UiStyle.TEXT);
     private final JLabel sub = label("", UiStyle.sans(Font.PLAIN, 18), UiStyle.SUBTEXT);
     private final JLabel[] statName = new JLabel[3];
     private final JLabel[] statValue = new JLabel[3];
     private final JLabel note = label("", UiStyle.sans(Font.PLAIN, 14), UiStyle.SUBTEXT);
-    private final JButton lobbyBtn = new JButton("대기실로 돌아가기");
-    private final JButton retryBtn = new JButton("다시 도전하기");
+    private final JButton lobbyBtn = new FlatButton("대기실로 돌아가기");
+    private final JButton retryBtn = new FlatButton("다시 도전하기");
 
     public ResultPanel(Runnable onLobby, Runnable onRetry) {
         setLayout(null);
@@ -42,13 +42,13 @@ public class ResultPanel extends JPanel {
         setPreferredSize(new Dimension(UiStyle.MAP_AREA_W + UiStyle.GAP + UiStyle.SIDE_W, UiStyle.MAP_AREA_H));
 
         add(at(tag, 32, 26, 400, 20));
-        add(at(big, 32, 52, 700, 60));
-        add(at(sub, 32, 116, 776, 52));
+        add(at(big, 32, 44, 700, 74));
+        add(at(sub, 32, 120, 776, 52));
         for (int i = 0; i < 3; i++) {
             JPanel box = new JPanel(null);
             box.setBackground(CELL);
             statName[i] = label("", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT);
-            statValue[i] = label("", UiStyle.mono(Font.BOLD, 28), UiStyle.ACCENT);
+            statValue[i] = label("", UiStyle.mono(Font.BOLD, 30), UiStyle.ACCENT);
             box.add(at(statName[i], 14, 10, 220, 18));
             box.add(at(statValue[i], 14, 34, 220, 40));
             add(at(box, 32 + i * 264, 186, 248, 86));

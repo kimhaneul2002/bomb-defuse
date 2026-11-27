@@ -28,8 +28,9 @@ import java.util.function.Consumer;
  * 하는 일: 전문가 화면 틀: 탭 "매뉴얼 | 관제", 폭탄과 전선 자르기. 관제 탭 안에 HallPanel(전체 맵 모드)과 CctvPanel을 끼워 넣는다.
  * 주차: 12~13주차
  *
- *  - 관제 탭: HallPanel(EXPERT) (하늘). 13주차에 CctvPanel 을 붙인다.
- *  - 매뉴얼 탭: 해체반이 들어간 방의 매뉴얼 (지금은 로비 LobbyGame(EXPERT)).
+ *  - 관제 탭: HallPanel(EXPERT) (하늘). CCTV 목록과 끄기 버튼(CctvPanel)은 HallPanel(EXPERT)이 오른쪽 칸에 넣어 둔다.
+ *  - 매뉴얼 탭: 해체반이 들어간 방의 매뉴얼. /manual 방 이 오면 GameClient 가 그 방 화면을 setManual 로 바꿔 끼운다
+ *    (로비 LobbyGame, 창고 WarehouseGame, 사무실 OfficeGame 의 EXPERT 화면).
  *    해체반이 방에 있을 때만 누를 수 있다. 방에 들어가면 매뉴얼 탭으로, 나오면 관제 탭으로 바뀐다.
  *  - 폭탄 탭: 전선을 다 모으면 열린다. 전선 6개 중 모은 색만 자른다 (/cut 색).
  *  - 창 크기를 고정하려고 탭 줄은 항상 보이고, 쓸 수 없는 탭은 흐리게 막아 둔다.
@@ -178,7 +179,7 @@ public class ExpertPanel extends JPanel {
                 WireLine line = new WireLine(LobbyGame.wireColor(c));
                 lines.put(c, line);
                 add(at(line, 90, y, 560, ROW_H - 8));
-                JButton b = new JButton();
+                JButton b = new FlatButton("");
                 b.setFont(UiStyle.sans(Font.BOLD, 15));
                 b.setFocusPainted(false);
                 b.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));

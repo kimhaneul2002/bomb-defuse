@@ -55,6 +55,11 @@ public final class Protocol {
     public static final String BAD = "bad";   // /cut 색 bad : 다른 색을 잘랐다     [12주차]
     /** 로비 금고 기호 6개. /puzzle, /manual 에 이 이름 그대로 쓴다. [12주차] */
     public static final String[] LOBBY_SYMBOLS = {"TRIANGLE", "CIRCLE", "SQUARE", "DIAMOND", "STAR", "PLUS"};
+    /** 창고 모스 신호: 짧게(.)와 길게(-). 글자 하나의 신호는 ".-" 처럼 이어 쓴다. [13주차] */
+    public static final char DOT = '.';
+    public static final char DASH = '-';
+    /** 사무실 회로 스위치 5개. /submit A 처럼 한 번 누를 때마다 보낸다. [13주차] */
+    public static final String[] OFFICE_SWITCHES = {"A", "B", "C", "D", "E"};
 
     // ================= 메시지 만들기 / 읽기 =================
 

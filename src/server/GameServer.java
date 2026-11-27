@@ -109,7 +109,7 @@ public class GameServer {
         state.setPhase(GamePhase.PLAYING);
         log("게임 시작");
         broadcast(Protocol.make(Protocol.START));
-        tick = new TickThread(this, state, fieldLogic, bombLogic);
+        tick = new TickThread(this, state, fieldLogic, bombLogic, missionLogic);
         tick.start();
     }
 
