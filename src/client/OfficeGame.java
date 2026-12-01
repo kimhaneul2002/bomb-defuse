@@ -128,15 +128,15 @@ public class OfficeGame extends JPanel {
     }
 
     private void buildMission(JPanel p) {
-        p.add(at(label("MISSION / 03", UiStyle.mono(Font.BOLD, 12), UiStyle.ACCENT), 16, 18, 216, 18));
-        p.add(at(label("회로 스위치", UiStyle.sans(Font.BOLD, 22), UiStyle.TEXT), 16, 50, 216, 30));
-        p.add(at(multiline("켜진 램프 번호를 전문가에게 전달하고, 안내받은 스위치를 눌러 램프를 모두 끄세요."), 16, 92, 216, 120));
-        p.add(at(label("보상 전선", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 16, 230, 216, 18));
+        p.add(at(label("MISSION / 03", UiStyle.mono(Font.BOLD, 12), UiStyle.ACCENT), 16, 18, UiStyle.SIDE_W - 32, 18));
+        p.add(at(label("회로 스위치", UiStyle.sans(Font.BOLD, 22), UiStyle.TEXT), 16, 50, UiStyle.SIDE_W - 32, 30));
+        p.add(at(multiline("켜진 램프 번호를 전문가에게 전달하고, 안내받은 스위치를 눌러 램프를 모두 끄세요."), 16, 92, UiStyle.SIDE_W - 32, 120));
+        p.add(at(label("보상 전선", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 16, 230, UiStyle.SIDE_W - 32, 18));
         wireLabel = label("-", UiStyle.sans(Font.BOLD, 18), UiStyle.TEXT);
-        p.add(at(wireLabel, 16, 252, 216, 26));
-        p.add(at(label("남은 미션 시간", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 16, 320, 216, 18));
+        p.add(at(wireLabel, 16, 252, UiStyle.SIDE_W - 32, 26));
+        p.add(at(label("남은 미션 시간", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 16, 320, UiStyle.SIDE_W - 32, 18));
         timeLabel = label("--:--", UiStyle.mono(Font.BOLD, 26), UiStyle.ACCENT);
-        p.add(at(timeLabel, 16, 342, 216, 34));
+        p.add(at(timeLabel, 16, 342, UiStyle.SIDE_W - 32, 34));
     }
 
     /**
@@ -221,13 +221,13 @@ public class OfficeGame extends JPanel {
     }
 
     private void buildManualSide(JPanel p) {
-        p.add(at(label("MANUAL / 3", UiStyle.mono(Font.BOLD, 12), UiStyle.INFO), 16, 18, 216, 18));
-        p.add(at(label("회로 스위치", UiStyle.sans(Font.BOLD, 22), UiStyle.TEXT), 16, 50, 216, 30));
-        p.add(at(multiline("이번 판의 해설입니다. 해체반이 읽어 주는 램프 번호를 듣고 스위치를 안내하세요."), 16, 92, 216, 120));
-        p.add(at(label("정보 분리", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 16, 230, 216, 18));
-        p.add(at(label("문제는 보이지 않습니다.", UiStyle.sans(Font.BOLD, 16), UiStyle.INFO), 16, 252, 216, 26));
-        p.add(at(label("난이도", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 16, 320, 216, 18));
-        p.add(at(label("HIGH", UiStyle.mono(Font.BOLD, 24), UiStyle.ACCENT), 16, 342, 216, 32));
+        p.add(at(label("MANUAL / 3", UiStyle.mono(Font.BOLD, 12), UiStyle.INFO), 16, 18, UiStyle.SIDE_W - 32, 18));
+        p.add(at(label("회로 스위치", UiStyle.sans(Font.BOLD, 22), UiStyle.TEXT), 16, 50, UiStyle.SIDE_W - 32, 30));
+        p.add(at(multiline("이번 판의 해설입니다. 해체반이 읽어 주는 램프 번호를 듣고 스위치를 안내하세요."), 16, 92, UiStyle.SIDE_W - 32, 120));
+        p.add(at(label("정보 분리", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 16, 230, UiStyle.SIDE_W - 32, 18));
+        p.add(at(label("문제는 보이지 않습니다.", UiStyle.sans(Font.BOLD, 16), UiStyle.INFO), 16, 252, UiStyle.SIDE_W - 32, 26));
+        p.add(at(label("난이도", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 16, 320, UiStyle.SIDE_W - 32, 18));
+        p.add(at(label("HIGH", UiStyle.mono(Font.BOLD, 24), UiStyle.ACCENT), 16, 342, UiStyle.SIDE_W - 32, 32));
     }
 
     /** /manual OFFICE A 124 B 236 ... : 스위치 -> 램프 번호 */

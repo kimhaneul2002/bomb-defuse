@@ -178,7 +178,7 @@ public class ExpertPanel extends JPanel {
                 add(at(name, 20, y, 70, ROW_H - 8));
                 WireLine line = new WireLine(LobbyGame.wireColor(c));
                 lines.put(c, line);
-                add(at(line, 90, y, 560, ROW_H - 8));
+                add(at(line, 90, y, UiStyle.CENTER_W - 20 - 150 - 16 - 90, ROW_H - 8));
                 JButton b = new FlatButton("");
                 b.setFont(UiStyle.sans(Font.BOLD, 15));
                 b.setFocusPainted(false);
@@ -186,14 +186,14 @@ public class ExpertPanel extends JPanel {
                 b.setHorizontalAlignment(JButton.LEFT);
                 b.addActionListener(e -> sender.accept(Protocol.make(Protocol.CUT, c)));
                 buttons.put(c, b);
-                add(at(b, 670, y, 150, ROW_H - 8));
+                add(at(b, UiStyle.CENTER_W - 20 - 150, y, 150, ROW_H - 8));
                 y += ROW_H;
             }
             okLabel.setFont(UiStyle.sans(Font.BOLD, 16));
             okLabel.setForeground(UiStyle.ACCENT);
             add(at(okLabel, 20, 344 + 30, 400, 26));
             mistakeLabel.setFont(UiStyle.sans(Font.PLAIN, 14));
-            add(at(mistakeLabel, 660, 344 + 30, 160, 26));
+            add(at(mistakeLabel, UiStyle.CENTER_W - 20 - 160, 344 + 30, 160, 26));
             reset();
         }
 

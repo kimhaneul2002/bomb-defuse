@@ -43,17 +43,18 @@ public class ResultPanel extends JPanel {
 
         add(at(tag, 32, 26, 400, 20));
         add(at(big, 32, 44, 700, 74));
-        add(at(sub, 32, 120, 776, 52));
+        add(at(sub, 32, 120, UiStyle.CENTER_W - 64, 52));
         for (int i = 0; i < 3; i++) {
             JPanel box = new JPanel(null);
             box.setBackground(CELL);
             statName[i] = label("", UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT);
             statValue[i] = label("", UiStyle.mono(Font.BOLD, 30), UiStyle.ACCENT);
-            box.add(at(statName[i], 14, 10, 220, 18));
-            box.add(at(statValue[i], 14, 34, 220, 40));
-            add(at(box, 32 + i * 264, 186, 248, 86));
+            int bw = (UiStyle.CENTER_W - 64 - 32) / 3;   // 칸 3개, 사이 16
+            box.add(at(statName[i], 14, 10, bw - 28, 18));
+            box.add(at(statValue[i], 14, 34, bw - 28, 40));
+            add(at(box, 32 + i * (bw + 16), 186, bw, 86));
         }
-        add(at(note, 32, 290, 776, 22));
+        add(at(note, 32, 290, UiStyle.CENTER_W - 64, 22));
 
         for (JButton b : new JButton[]{lobbyBtn, retryBtn}) {
             b.setFont(UiStyle.sans(Font.BOLD, 16));
@@ -63,8 +64,8 @@ public class ResultPanel extends JPanel {
         }
         lobbyBtn.addActionListener(e -> onLobby.run());
         retryBtn.addActionListener(e -> onRetry.run());
-        add(at(lobbyBtn, 32, 344, 380, 48));
-        add(at(retryBtn, 428, 344, 380, 48));
+        add(at(lobbyBtn, 32, 344, (UiStyle.CENTER_W - 80) / 2, 48));
+        add(at(retryBtn, 48 + (UiStyle.CENTER_W - 80) / 2, 344, (UiStyle.CENTER_W - 80) / 2, 48));
     }
 
     /**

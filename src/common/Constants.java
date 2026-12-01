@@ -13,7 +13,7 @@ public final class Constants {
     public static final String CHARSET = "UTF-8";
 
     // ---- 게임 규칙 ----
-    public static final int TIME_LIMIT_SEC = 600;   // 제한 시간 10분
+    public static final int TIME_LIMIT_SEC = 420;   // 제한 시간 7분 (14주차: 10분 -> 7분)
     public static final int MAX_MISTAKES = 3;       // 실수 3번이면 실패
     public static final int WIRES_TO_COLLECT = 3;   // 모아야 하는 전선 수
     public static final int WIRES_ON_BOMB = 6;      // 폭탄에 달린 전선 수

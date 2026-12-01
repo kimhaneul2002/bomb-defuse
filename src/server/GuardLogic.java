@@ -15,6 +15,9 @@ public final class GuardLogic {
 
     private static final Random RANDOM = new Random();
 
+    /** 경비가 다니는 줄: 칸막이 벽 사이 가운데 4줄 (y 6~9) */
+    public static final int LANE_TOP = Constants.HALL_TOP + 2, LANE_BOTTOM = Constants.HALL_TOP + 5;
+
     /** 처음 경비 자리 */
     public static final int START_X = 3, START_Y = Constants.HALL_TOP + 3;   // (3, 7)
 
@@ -25,9 +28,9 @@ public final class GuardLogic {
         return sec * 1000 / Constants.TICK_MS;
     }
 
-    /** 위나 아래로 한 줄. 복도 맨 위 줄이면 아래로, 맨 아래 줄이면 위로만 간다. */
+    /** 위나 아래로 한 줄. 경비 구역 맨 위 줄이면 아래로, 맨 아래 줄이면 위로만 간다. */
     public static int nextLane(int now) {
-        int top = Constants.HALL_TOP, bottom = Constants.HALL_TOP + Constants.HALL_ROWS - 1;
+        int top = LANE_TOP, bottom = LANE_BOTTOM;
         if (now <= top) return now + 1;
         if (now >= bottom) return now - 1;
         return RANDOM.nextBoolean() ? now + 1 : now - 1;

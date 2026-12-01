@@ -143,14 +143,14 @@ public class FieldState {
     }
 
     /**
-     * CCTV 감시 범위: 문 바로 앞 복도 줄의 가로 3칸 (문 x-1 ~ x+1, y = 문 y+1).
+     * CCTV 감시 범위: 문 바로 앞 복도 줄의 가로 3칸 (문 x-1 ~ x+1, y = MapData.frontY).
      * 문에 들어가려면 반드시 이 줄을 지나야 한다.
      * (px, py)를 보고 있는 켜진 CCTV 번호, 없으면 -1.
      */
     private int watchingCctv(int px, int py) {
         for (int i = 0; i < Constants.CCTV_COUNT; i++) {
             if (offTicks[i] > 0) continue;
-            int cx = MapData.doorX(cctvRoom[i]), cy = MapData.doorY(cctvRoom[i]) + 1;
+            int cx = MapData.doorX(cctvRoom[i]), cy = MapData.frontY(cctvRoom[i]);
             if (py == cy && Math.abs(px - cx) <= 1) return i;
         }
         return -1;
