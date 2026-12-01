@@ -26,7 +26,7 @@ import java.util.function.Consumer;
 
 /**
  * 담당: 하늘
- * 하는 일: 복도 맵(가운데 840x430 영역: 맵 568x430 + 오른쪽 칸 248x430), 키 입력, 해체반 시야(마름모, 5칸).
+ * 하는 일: 복도 맵(가운데 792x430 영역: 맵 568x430 + 오른쪽 칸 208x430), 키 입력, 해체반 시야(마름모, 5칸).
  *          EXPERT로 만들면 시야 제한 없이 전체 맵(경비, CCTV 위치 포함)을 보여 준다.
  * 주차: 11주차(맵, 이동, 방 입장), 12주차(문 잠금, 경비, 들킴, 보안실), 13주차(시야 5칸, CCTV, 이미지)
  * 타일은 UiStyle.TILE(24px). 처음에는 서버 없이 혼자 띄워서 색 사각형으로 확인한다.
@@ -239,6 +239,7 @@ public class HallPanel extends JPanel {
         g.fillRect(0, 0, UiStyle.MAP_AREA_W, UiStyle.MAP_AREA_H);
 
         drawTiles(g);
+        for (MapData.Deco d : MapData.DECOS) drawDeco(g, d, OX + d.x * T, OY + d.y * T);
         drawBlocks(g);
         if (role == Role.EXPERT) drawCctv(g);   // 해체반은 CCTV를 못 본다
         drawGuard(g);
@@ -275,12 +276,24 @@ public class HallPanel extends JPanel {
                 int k = MapData.tile(x, y);
                 int px = OX + x * T, py = OY + y * T;
                 if (k == MapData.HALL) {
-                    if (!Images.draw(g, (x + y) % 2 == 0 ? "floor_a.png" : "floor_b.png", px, py, T)) {
-                        g.setColor(UiStyle.BG);
+                    drawFloor(g, x, y, px, py);
+                } else if (k == MapData.PARTITION) {
+                    MapData.Deco d = MapData.decoAt(x, y);
+                    if (d != null && Images.get(d.image) != null) {
+                        drawFloor(g, x, y, px, py);   // 벽 그림은 칸을 다 그린 뒤 위에 따로
+                    } else {
+                        // 그림이 없을 때: 바닥보다 진한 색 + 윗면 밝은 선
+                        g.setColor(WALL_FILL);
                         g.fillRect(px, py, T, T);
-                        g.setColor(UiStyle.LINE);
-                        g.drawRect(px, py, T, T);
+                        g.setColor(WALL_EDGE);
+                        g.drawRect(px, py, T - 1, T - 1);
+                        if (MapData.tile(x, y - 1) != MapData.PARTITION) {
+                            g.setColor(UiStyle.LINE);
+                            g.fillRect(px, py, T, 4);
+                        }
                     }
+                } else if (k == MapData.DECO) {
+                    drawFloor(g, x, y, px, py);   // 장식 그림은 칸을 다 그린 뒤 위에 따로 (옆 칸에 가려지지 않게)
                 } else if (k == MapData.DOOR) {
                     Room r = MapData.doorAt(x, y);
                     boolean red = r == Room.SERVER || (isMissionRoom(r) && locked);
@@ -335,13 +348,52 @@ public class HallPanel extends JPanel {
         }
     }
 
+    /** 칸막이 벽 색: 바닥(BG)보다 진하게 */
+    private static final Color WALL_FILL = new Color(0x050B12);
+    private static final Color WALL_EDGE = new Color(0x22344A);
+
+    private void drawFloor(Graphics2D g, int x, int y, int px, int py) {
+        if (!Images.draw(g, (x + y) % 2 == 0 ? "floor_a.png" : "floor_b.png", px, py, T)) {
+            g.setColor(UiStyle.BG);
+            g.fillRect(px, py, T, T);
+            g.setColor(UiStyle.LINE);
+            g.drawRect(px, py, T, T);
+        }
+    }
+
+    /**
+     * 복도 물건 그리기. 벽은 덮는 칸(w x h)에 꽉 차게, 소품은 그림 비율대로 칸 바닥에 맞춰
+     * 위로 조금 솟게 그린다 (서 있는 물건처럼 보이게). 그림이 없으면 소품은 진한 상자 (벽은 drawTiles 가 칠함).
+     */
+    private void drawDeco(Graphics2D g, MapData.Deco d, int px, int py) {
+        java.awt.image.BufferedImage img = Images.get(d.image);
+        if (img == null) {
+            if (!d.wall) {
+                g.setColor(UiStyle.LINE);
+                g.fillRoundRect(px + 2, py + 2, T - 4, T - 4, 6, 6);
+            }
+            return;
+        }
+        int w, h, x, y;
+        if (d.wall) {
+            w = T * d.w; h = T * d.h; x = px; y = py;
+        } else {
+            h = T + T / 2;                                   // 칸보다 반 칸 크게
+            w = Math.min(T, h * img.getWidth() / img.getHeight());
+            x = px + (T - w) / 2;
+            y = py + T - h + 1;
+        }
+        if (d.flip) g.drawImage(img, x + w, y, -w, h, null);
+        else g.drawImage(img, x, y, w, h, null);
+    }
+
     /** 해체반 시야: 해체반에서 |dx|+|dy| 가 5칸보다 먼 복도·문 칸을 어둡게 덮는다 (마름모 모양) */
     private void drawFog(Graphics2D g) {
         g.setColor(alpha(UiStyle.BG, 225));
         for (int y = 0; y < Constants.MAP_H; y++) {
             for (int x = 0; x < Constants.MAP_W; x++) {
                 int k = MapData.tile(x, y);
-                if (k != MapData.HALL && k != MapData.DOOR) continue;
+                if (k != MapData.HALL && k != MapData.DOOR && k != MapData.PARTITION && k != MapData.DECO) continue;
                 if (inVision(x, y)) continue;
                 g.fillRect(OX + x * T, OY + y * T, T, T);
             }
@@ -360,7 +412,8 @@ public class HallPanel extends JPanel {
             if (r == null) continue;
             int x = MapData.doorX(r), y = MapData.doorY(r);
             int px = OX + x * T, py = OY + y * T;
-            int zx = px - T, zy = py + T;   // 감시 범위: 문 앞 줄, 가로 3칸
+            boolean top = y == MapData.TOP_DOOR_Y;
+            int zx = px - T, zy = OY + MapData.frontY(r) * T;   // 감시 범위: 문 앞 줄, 가로 3칸
             if (cctvOn[i]) {
                 g.setColor(alpha(UiStyle.DANGER, 80));
                 g.fillRect(zx, zy, 3 * T, T);
@@ -372,8 +425,8 @@ public class HallPanel extends JPanel {
                 g.drawRect(zx, zy, 3 * T - 1, T - 1);
                 g.setStroke(new BasicStroke(1));
             }
-            // 카메라: 문 왼쪽 위 방 상자 위에
-            int cxp = px - T, cyp = py - T + 4;
+            // 카메라: 문 옆 방 상자 위에 (위쪽 방은 문 위, 아래쪽 방은 문 아래)
+            int cxp = px - T, cyp = top ? py - T + 4 : py + T - 4;
             if (!Images.draw(g, "cctv.png", cxp, cyp, T)) {
                 g.setColor(cctvOn[i] ? UiStyle.DANGER : UiStyle.SUBTEXT);
                 g.fillRoundRect(cxp + 3, cyp + 6, T - 6, T - 12, 4, 4);

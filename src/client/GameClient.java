@@ -43,7 +43,7 @@ import java.net.Socket;
  *  2. 서버에 연결하고 /login 을 보낸다. /error 가 오면 다른 역할로 다시 시도할 수 있다.
  *  3. ListenNetwork 스레드를 시작해서 서버 메시지를 받는다.
  *  4. /joined 가 오면 메인 창: 제목줄(TopBar), 상태 줄(StatusBar), 채팅(ChatPanel)은 고정.
- *     가운데 840x430은 CardLayout으로 바꾼다 (showCard). 처음은 브리핑(준비 완료 버튼 -> /ready).
+ *     가운데 792x430(UiStyle.CENTER_W)은 CardLayout으로 바꾼다 (showCard). 처음은 브리핑(준비 완료 버튼 -> /ready).
  *     /start 가 오면 복도 카드(HallPanel)로 바꾼다.
  *     카드: 복도 HallPanel, 보안실 SecurityPanel (하늘) / 방 화면, 폭탄, 전문가 ExpertPanel, 결과 ResultPanel (동건).
  */
@@ -589,22 +589,22 @@ public class GameClient {
         box.add(at(lostServer, 18, 30, 700, 34));
         lostState = label(" ", UiStyle.sans(Font.PLAIN, 13), UiStyle.DANGER);
         box.add(at(lostState, 18, 66, 700, 20));
-        p.add(at(box, 32, 162, 776, 98));
+        p.add(at(box, 32, 162, UiStyle.CENTER_W - 64, 98));
 
         lostRetry = new FlatButton("다시 연결");
         lostRetry.setFont(UiStyle.sans(Font.BOLD, 16));
         lostRetry.setBackground(UiStyle.ACCENT);
         lostRetry.setForeground(UiStyle.BG);
         lostRetry.addActionListener(e -> reconnect());
-        p.add(at(lostRetry, 32, 280, 776, 44));
+        p.add(at(lostRetry, 32, 280, UiStyle.CENTER_W - 64, 44));
         JButton back = new FlatButton("접속 화면으로 돌아가기");
         back.setFont(UiStyle.sans(Font.BOLD, 16));
         back.setBackground(UiStyle.LINE);
         back.setForeground(UiStyle.TEXT);
         back.addActionListener(e -> backToLogin());
-        p.add(at(back, 32, 334, 776, 44));
+        p.add(at(back, 32, 334, UiStyle.CENTER_W - 64, 44));
         p.add(at(label("다시 연결하면 대기실에서 새로 시작합니다. 상대도 다시 준비를 눌러야 합니다.",
-                UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 32, 390, 776, 20));
+                UiStyle.sans(Font.PLAIN, 13), UiStyle.SUBTEXT), 32, 390, UiStyle.CENTER_W - 64, 20));
         return p;
     }
 
@@ -696,16 +696,16 @@ public class GameClient {
             p.add(at(label(tasks[i][0], UiStyle.sans(Font.BOLD, 18), UiStyle.TEXT), 72, y, 420, 26));
             p.add(at(label(tasks[i][1], UiStyle.sans(Font.PLAIN, 14), UiStyle.SUBTEXT), 72, y + 28, 440, 20));
         }
-        p.add(at(new Pic("keyart.png"), 530, 64, 280, 202));
+        p.add(at(new Pic("keyart.png"), UiStyle.CENTER_W - 28 - 260, 64, 260, 200));
 
         JPanel warn = panel(new Color(0x3A2C26));
         warn.setBorder(null);
         warn.add(at(label("주의  /  제한 시간 종료 또는 실수 " + Constants.MAX_MISTAKES + "회 = 작전 실패",
-                UiStyle.sans(Font.BOLD, 15), new Color(0xFFB07A)), 16, 8, 740, 22));
+                UiStyle.sans(Font.BOLD, 15), new Color(0xFFB07A)), 16, 8, UiStyle.CENTER_W - 88, 22));
         warn.add(at(label(defuser ? "들키면 카드키·미션·전선이 처음으로 돌아가며, 시간은 계속 흐릅니다."
                         : "해체반은 문제를, 전문가는 해설을 봅니다. 화면에 보이는 것을 말로 주고받으세요.",
-                UiStyle.sans(Font.PLAIN, 13), UiStyle.TEXT), 16, 30, 740, 20));
-        p.add(at(warn, 28, 290, 784, 58));
+                UiStyle.sans(Font.PLAIN, 13), UiStyle.TEXT), 16, 30, UiStyle.CENTER_W - 88, 20));
+        p.add(at(warn, 28, 290, UiStyle.CENTER_W - 56, 58));
 
         readyBtn = new FlatButton("");
         readyBtn.setFont(UiStyle.sans(Font.BOLD, 16));
@@ -715,7 +715,7 @@ public class GameClient {
         });
         p.add(at(readyBtn, 28, 360, 440, 46));
         readyLabel = label(" ", UiStyle.sans(Font.PLAIN, 14), UiStyle.SUBTEXT);
-        p.add(at(readyLabel, 484, 360, 330, 46));
+        p.add(at(readyLabel, 484, 360, UiStyle.CENTER_W - 28 - 484, 46));
         setWaiting(false);
         return p;
     }

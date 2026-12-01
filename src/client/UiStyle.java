@@ -13,14 +13,16 @@ public final class UiStyle {
     private UiStyle() {}
 
     // ---- 크기 (px) ----
-    public static final int WINDOW_W = 888, WINDOW_H = 740;   // 게임 창 전체
+    public static final int WINDOW_W = 824, WINDOW_H = 786;   // 게임 창 전체 (14주차: 가로 888 -> 824, 채팅 늘림)
     public static final int TITLE_H = 74;                      // 제목줄 높이 (폭은 창 전체)
     public static final int MAP_AREA_W = 568, MAP_AREA_H = 430; // 맵 영역 (복도 맵, 방 화면)
-    public static final int SIDE_W = 248, SIDE_H = 430;        // 오른쪽 정보 칸
-    public static final int STATUS_W = 840, STATUS_H = 66;     // 상태 줄
-    public static final int CHAT_W = 840, CHAT_H = 94;         // 채팅 (TEAM COMMS)
-    public static final int PAD = 24;                          // 바깥 여백
-    public static final int GAP = 24;                          // 영역 사이 간격
+    public static final int SIDE_W = 208, SIDE_H = 430;        // 오른쪽 정보 칸 (14주차: 248 -> 208)
+    public static final int STATUS_W = 792, STATUS_H = 66;     // 상태 줄
+    public static final int CHAT_W = 792, CHAT_H = 140;        // 채팅 (TEAM COMMS) (14주차: 높이 94 -> 140, 5~6줄)
+    public static final int PAD = 16;                          // 바깥 여백 (14주차: 24 -> 16)
+    public static final int GAP = 16;                          // 영역 사이 간격 (14주차: 24 -> 16)
+    /** 가운데 영역 전체 폭 (맵 영역 + 간격 + 오른쪽 칸) = 792 */
+    public static final int CENTER_W = MAP_AREA_W + GAP + SIDE_W;
 
     // ---- 맵 타일 ----
     // 복도 격자는 Constants.MAP_W(22) x 8줄. 타일 24px이면 528px. 이미지 원본은 72px(24의 3배).
